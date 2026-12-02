@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeliveryRequestController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\DriverVerificationController;
+use App\Http\Controllers\Api\V1\MessageController;
+use App\Http\Controllers\Api\V1\NearbyDriverController;
 use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\RequestPhotoController;
 use App\Http\Controllers\Api\V1\TripController;
@@ -86,6 +88,14 @@ Route::prefix('v1')->group(function () {
         Route::post('/trips/{trip}/rate', [TripController::class, 'rate']);
         Route::get('/driver/trips', [TripController::class, 'driverTrips'])->middleware('driver');
         Route::get('/client/trips', [TripController::class, 'clientTrips']);
+
+        // US-503 — trip chat.
+        Route::get('/trips/{trip}/messages', [MessageController::class, 'index']);
+        Route::post('/trips/{trip}/messages', [MessageController::class, 'store'])->middleware('throttle:60,1');
+        Route::get('/messages/{message}/photo', [MessageController::class, 'photo'])->name('messages.photo');
+
+        // Client home map: online drivers around a point.
+        Route::get('/drivers/nearby', NearbyDriverController::class);
     });
 
     Route::get('/request-photos/{photo}/view', [RequestPhotoController::class, 'show'])
