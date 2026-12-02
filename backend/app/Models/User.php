@@ -51,6 +51,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(DeliveryRequest::class);
     }
 
+    public function savedAddresses(): HasMany
+    {
+        return $this->hasMany(SavedAddress::class);
+    }
+
     public function isClient(): bool
     {
         return $this->role === UserRole::Client;
