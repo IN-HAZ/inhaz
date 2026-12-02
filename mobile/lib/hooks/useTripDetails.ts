@@ -9,7 +9,8 @@ export function useTripDetail(id: number) {
     queryKey: queryKeys.trips.detail(id),
     queryFn: () => tripsApi.get(id),
     enabled: !!id,
-    refetchInterval: 5000,
+    // Realtime (trip.status) drives updates; slow poll is only a fallback.
+    refetchInterval: 30000,
   });
 
   const waypointsQuery = useQuery({

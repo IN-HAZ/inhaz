@@ -6,6 +6,9 @@ import { TripItem, getNextStatus, getStatusLabel } from '@/lib/api/trips';
 import { useTripDetail } from '@/lib/hooks/useTripDetails';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useRole } from '@/lib/store/auth';
+import { useTripRealtime, useDriverLocationBroadcast } from '@/lib/hooks/useTripRealtime';
+import { RequestMap } from '@/components/map/variants/RequestMap';
+import { Marker } from 'react-native-maps';
 
 const STATUS_COLORS: Record<string, { badge: string; text: string }> = {
   ASSIGNED: { badge: 'bg-amber-100', text: 'text-amber-600' },
@@ -39,6 +42,10 @@ export default function TripDetailScreen() {
     rateTrip,
     isRating,
   } = useTripDetail(Number(id));
+
+  const tripActive = !!trip && !['DELIVERED', 'CANCELLED'].includes(trip.status);
+  const { driverPosition } = useTripRealtime(trip ? trip.id : null);
+  const { error: gpsError } = useDriverLocationBroadcast(isDriver && tripActive);
 
   const handleTransition = async (status: string) => {
     try {
@@ -104,6 +111,47 @@ export default function TripDetailScreen() {
         <View className="bg-white rounded-xl p-4 mb-3 border border-gray-100">
           <Text className="text-primary-800 text-xl font-bold">{Number(trip.agreed_price).toFixed(0)} MAD</Text>
         </View>
+
+        {pickup?.latitude != null && pickup?.longitude != null && (
+          <View className="rounded-xl overflow-hidden mb-3 border border-gray-100" style={{ height: 220 }}>
+            <RequestMap
+              region={{
+                latitude: driverPosition?.latitude ?? Number(pickup.latitude),
+                longitude: driverPosition?.longitude ?? Number(pickup.longitude),
+                latitudeDelta: 0.04,
+                longitudeDelta: 0.04,
+              }}
+              markers={[
+                { id: 'pickup', point: { latitude: Number(pickup.latitude), longitude: Number(pickup.longitude) }, title: 'Retrait', pinColor: '#2563EB' },
+                ...(destination?.latitude != null && destination?.longitude != null
+                  ? [{ id: 'dest', point: { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }, title: 'Destination', pinColor: '#DC2626' }]
+                  : []),
+              ]}
+            >
+              {driverPosition && (
+                <Marker
+                  coordinate={{ latitude: driverPosition.latitude, longitude: driverPosition.longitude }}
+                  title="Chauffeur"
+                  pinColor="#7928CA"
+                  rotation={driverPosition.heading ?? 0}
+                />
+              )}
+            </RequestMap>
+          </View>
+        )}
+
+        {!isDriver && tripActive && (
+          <Text className="text-xs text-gray-400 mb-3">
+            {driverPosition ? `Position du chauffeur en direct · ${new Date(driverPosition.recordedAt).toLocaleTimeString()}` : 'En attente de la position du chauffeur…'}
+          </Text>
+        )}
+        {isDriver && gpsError && <Text className="text-xs text-red-500 mb-3">{gpsError}</Text>}
+
+        {trip.status !== 'CANCELLED' && (
+          <TouchableOpacity onPress={() => router.push(`/trips/${trip.id}/chat`)} className="bg-white border border-gray-200 py-3 rounded-xl items-center mb-3">
+            <Text className="text-primary-800 font-semibold text-sm">Discuter avec {isDriver ? 'le client' : 'le chauffeur'}</Text>
+          </TouchableOpacity>
+        )}
 
         <View className="bg-white rounded-xl p-4 mb-3 border border-gray-100">
           <Text className="text-xs font-semibold text-gray-400 uppercase mb-3">Itin\u00e9raire</Text>

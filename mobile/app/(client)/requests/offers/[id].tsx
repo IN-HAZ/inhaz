@@ -1,3 +1,4 @@
+import { useRealtimeChannel } from '@/lib/hooks/useRealtimeChannel';
 import { View, Text, TouchableOpacity, FlatList, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, User, DollarSign, Check, X } from 'lucide-react-native';
@@ -21,6 +22,13 @@ export default function OffersScreen() {
     queryKey: ['offers', id],
     queryFn: () => offersApi.listOffers(Number(id)),
     enabled: !!id,
+  });
+
+  // US-402: offers stream in over Reverb instead of polling.
+  useRealtimeChannel(id ? `request.${id}` : null, {
+    'offer.changed': () => {
+      queryClient.invalidateQueries({ queryKey: ['offers', id] });
+    },
   });
 
   const acceptMutation = useMutation({
