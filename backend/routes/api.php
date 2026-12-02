@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NearbyDriverController;
 use App\Http\Controllers\Api\V1\OfferController;
 use App\Http\Controllers\Api\V1\RequestPhotoController;
+use App\Http\Controllers\Api\V1\SavedAddressController;
 use App\Http\Controllers\Api\V1\TripController;
 use App\Http\Controllers\DocumentController;
 use Illuminate\Support\Facades\Route;
@@ -102,6 +103,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/client/trips', [TripController::class, 'clientTrips']);
 
         Route::get('/trips/{trip}/receipt', [TripController::class, 'receipt']);
+
+        // US-304 — address book.
+        Route::apiResource('addresses', SavedAddressController::class)->except('show')->parameters(['addresses' => 'savedAddress']);
 
         // US-503 — trip chat.
         Route::get('/trips/{trip}/messages', [MessageController::class, 'index']);
