@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\TripStatus;
+use App\Events\DriverLocationUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreDriverDocumentRequest;
 use App\Http\Resources\DriverDocumentResource;
@@ -167,6 +168,8 @@ class DriverController extends Controller
         $validated = $request->validate([
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
+            'heading' => 'nullable|numeric|between:0,360',
+            'speed' => 'nullable|numeric|min:0',
         ]);
 
         $driverProfile->update([
@@ -175,9 +178,27 @@ class DriverController extends Controller
             'last_online_at' => now(),
         ]);
 
+        // US-502: relay the ping to the client of the driver's active trip.
+        $activeTrip = Trip::forDriver($request->user())->active()->latest()->first();
+        if ($activeTrip) {
+            try {
+                DriverLocationUpdated::dispatch(
+                    $activeTrip->id,
+                    (float) $validated['latitude'],
+                    (float) $validated['longitude'],
+                    isset($validated['heading']) ? (float) $validated['heading'] : null,
+                    isset($validated['speed']) ? (float) $validated['speed'] : null,
+                );
+            } catch (\Throwable $e) {
+                // WebSocket server down must not break location persistence.
+                report($e);
+            }
+        }
+
         return response()->json([
             'message' => 'Position GPS mise à jour.',
             'is_online' => (bool) $driverProfile->is_online,
+            'active_trip_id' => $activeTrip?->id,
         ]);
     }
 }

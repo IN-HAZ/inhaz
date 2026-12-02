@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DeliveryRequestStatus;
 use App\Enums\OfferStatus;
+use App\Events\DriverFeedEvent;
 use App\Models\DeliveryRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -151,8 +152,13 @@ class DeliveryRequestService
         }
 
         $deliveryRequest->update(['status' => DeliveryRequestStatus::Open]);
+        $deliveryRequest = $deliveryRequest->fresh(['stops', 'photos']);
 
-        return $deliveryRequest->fresh(['stops', 'photos']);
+        if ($payload = NearbyRequestFeed::present($deliveryRequest)) {
+            DriverFeedEvent::dispatch('new_request', 'Nouvelle demande', $payload['pickup_address'].' → '.$payload['destination_address'], $payload);
+        }
+
+        return $deliveryRequest;
     }
 
     /**
@@ -204,6 +210,8 @@ class DeliveryRequestService
                     'status' => OfferStatus::Rejected,
                     'rejection_reason' => 'Demande annulée par le client',
                 ]);
+
+            DriverFeedEvent::dispatch('request_cancelled', 'Demande annulée', 'Cette demande n\'est plus disponible.', null, $deliveryRequest->id);
 
             return $deliveryRequest->fresh(['stops', 'photos']);
         });

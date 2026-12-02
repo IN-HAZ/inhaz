@@ -409,7 +409,8 @@ class DeliveryRequestApiTest extends TestCase
 
         // 4. Batch presigned URLs & photo confirm
         Storage::fake('s3');
-        Storage::disk('s3')->buildTemporaryUploadUrlsUsing(
+        Storage::fake('s3_public');
+        Storage::disk('s3_public')->buildTemporaryUploadUrlsUsing(
             fn (string $path) => ['url' => "https://s3.test/{$path}?sig=1", 'headers' => []]
         );
         $presignedRes = $this->actingAs($this->client)->postJson("/api/v1/requests/{$requestId}/photos/presigned-urls", [

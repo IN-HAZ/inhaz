@@ -1,27 +1,55 @@
+# Host ports are overridable from infra/.env (see .env.example) so the stack
+# can run next to other local projects using 8000/5432/6379.
+x-backend: &backend
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile.dev
+  volumes:
+    - ../backend:/var/www/html
+    - vendor:/var/www/html/vendor
+  env_file:
+    - ../backend/.env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks:
+    - inhaz
+
 services:
   php:
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile.dev
+    <<: *backend
     ports:
-      - "8000:8000"
-    volumes:
-      - ../backend:/var/www/html
-      - vendor:/var/www/html/vendor
-    env_file:
-      - ../backend/.env
+      - "${API_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - inhaz
+      rustfs:
+        condition: service_started
+
+  # Laravel Reverb — WebSocket server (Pusher protocol) for Echo.
+  reverb:
+    <<: *backend
+    environment:
+      RUN_MIGRATIONS: "false"
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    ports:
+      - "${REVERB_PORT:-8080}:8080"
+
+  # Queue worker: broadcasts (offers, trip status, chat) and notifications.
+  queue:
+    <<: *backend
+    environment:
+      RUN_MIGRATIONS: "false"
+    command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=1"]
 
   postgres:
     image: postgres:17-alpine
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_DB: inhaz
       POSTGRES_USER: inhaz
@@ -39,7 +67,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -53,16 +81,16 @@ services:
   mailpit:
     image: axllent/mailpit
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
     networks:
       - inhaz
 
   rustfs:
     image: rustfs/rustfs:latest
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${RUSTFS_PORT:-9000}:9000"
+      - "${RUSTFS_CONSOLE_PORT:-9001}:9001"
     env_file:
       - .env
     environment:

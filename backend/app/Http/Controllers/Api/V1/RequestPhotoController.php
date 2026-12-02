@@ -42,7 +42,8 @@ class RequestPhotoController extends Controller
             return response()->json(['message' => 'Nombre maximum de photos atteint ('.self::MAX_PHOTOS_PER_REQUEST.')'], 422);
         }
 
-        $disk = Storage::disk(RequestPhoto::DISK_S3);
+        // Signed against the client-reachable endpoint (see filesystems.s3_public).
+        $disk = Storage::disk('s3_public');
         $results = [];
 
         foreach ($request->input('files') as $file) {

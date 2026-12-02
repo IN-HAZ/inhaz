@@ -18,6 +18,36 @@ class NearbyRequestFeed
 {
     private const EARTH_RADIUS_M = 6371000;
 
+    /**
+     * NearbyRequest shape for one request (used by the realtime feed, where the
+     * distance to each listening driver is unknown → 0, the client recomputes).
+     */
+    public static function present(DeliveryRequest $request): ?array
+    {
+        $request->loadMissing('stops');
+        $pickup = $request->stops->firstWhere('type', 'PICKUP');
+        $destination = $request->stops->where('type', 'DESTINATION')->last();
+
+        if (! $pickup || $pickup->latitude === null || $pickup->longitude === null) {
+            return null;
+        }
+
+        return [
+            'id' => $request->id,
+            'title' => $request->title,
+            'description' => $request->description,
+            'vehicle_type' => $request->vehicle_type,
+            'proposed_price' => $request->proposed_price,
+            'budget_max' => $request->budget_max,
+            'preferred_date' => $request->preferred_date?->toIso8601String(),
+            'pickup_address' => (string) $pickup->address,
+            'destination_address' => (string) $destination?->address,
+            'distance_m' => 0,
+            'position' => ['latitude' => (float) $pickup->latitude, 'longitude' => (float) $pickup->longitude],
+            'created_at' => $request->created_at?->toIso8601String(),
+        ];
+    }
+
     public function find(User $driver, float $lat, float $lng, float $radiusKm, ?string $vehicleType = null, int $limit = 50): Collection
     {
         $radiusM = $radiusKm * 1000;

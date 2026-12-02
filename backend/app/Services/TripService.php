@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DeliveryRequestStatus;
 use App\Enums\TripStatus;
+use App\Events\TripStatusChanged;
 use App\Models\Rating;
 use App\Models\Trip;
 use App\Models\User;
@@ -31,7 +32,10 @@ class TripService
                 $this->ledger->recordDelivery($trip);
             }
 
-            return $trip->fresh();
+            $trip = $trip->fresh();
+            TripStatusChanged::dispatch($trip);
+
+            return $trip;
         });
     }
 
@@ -47,7 +51,10 @@ class TripService
             $trip->cancel($reason);
             $trip->deliveryRequest->update(['status' => DeliveryRequestStatus::Cancelled]);
 
-            return $trip->fresh();
+            $trip = $trip->fresh();
+            TripStatusChanged::dispatch($trip);
+
+            return $trip;
         });
     }
 
