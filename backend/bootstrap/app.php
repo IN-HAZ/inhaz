@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureUserHasDriverProfile;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsDriver;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -36,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // whenever a guest omits Accept: application/json, turning 401 into 500.
         // Returning null defers entirely to shouldRenderJsonWhen below.
         $middleware->redirectGuestsTo(fn (): ?string => null);
+
+        // US-1003 — every API response is localized (fr default, ar, en).
+        $middleware->appendToGroup('api', SetLocale::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
