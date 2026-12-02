@@ -66,6 +66,11 @@ class DriverProfile extends Model
         return $this->hasMany(DriverDocument::class);
     }
 
+    public function commissionSettlements(): HasMany
+    {
+        return $this->hasMany(CommissionSettlement::class);
+    }
+
     public function isPending(): bool
     {
         return $this->status === DriverProfileStatus::Pending;
