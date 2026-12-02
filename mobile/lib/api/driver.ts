@@ -8,6 +8,7 @@ export interface DashboardSummaryResponse {
   is_online: boolean;
   today_earnings_mad: number;
   commission_balance_mad: number;
+  max_driver_debt_mad?: number;
   completed_trips_today: number;
   active_trip_id?: number | null;
   driver_status: string;

@@ -9,6 +9,7 @@ use App\Http\Resources\DriverDocumentResource;
 use App\Http\Resources\DriverProfileResource;
 use App\Http\Resources\VehicleResource;
 use App\Models\Trip;
+use App\Services\CommissionLedger;
 use App\Services\DriverService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -105,17 +106,15 @@ class DriverController extends Controller
         $completedTripsToday = $completedTripsTodayQuery->count();
         $todayEarnings = (float) $completedTripsTodayQuery->sum('agreed_price');
 
-        $commissionRate = (float) config('inhaz.default_commission_rate', 0.10);
-        $commissionOwedToday = $todayEarnings * $commissionRate;
-        $walletBalance = (float) ($driverProfile->wallet_balance ?? 0.0);
-
-        $commissionBalance = max(0.0, $commissionOwedToday - $walletBalance);
+        // Real ledger balance (US-803), not a per-day estimate.
+        $commissionBalance = (float) $driverProfile->commission_balance;
         $activeTrip = Trip::forDriver($user)->active()->first();
 
         return response()->json([
             'is_online' => (bool) $driverProfile->is_online,
             'today_earnings_mad' => round($todayEarnings, 2),
             'commission_balance_mad' => round($commissionBalance, 2),
+            'max_driver_debt_mad' => app(CommissionLedger::class)->maxDebt(),
             'completed_trips_today' => $completedTripsToday,
             'active_trip_id' => $activeTrip?->id,
             'driver_status' => $driverProfile->status->value,
@@ -136,10 +135,16 @@ class DriverController extends Controller
                 ], 422);
             }
 
-            if (! $driverProfile->canGoOnline()) {
+            $ledger = app(CommissionLedger::class);
+            if ($ledger->isOverDebtLimit($driverProfile)) {
+                // Spec 07 §2.3 / US-803: 403 + explicit threshold message.
+                $limit = (int) $ledger->maxDebt();
+
                 return response()->json([
-                    'message' => 'Impossibilité de passer en ligne : solde de commission débiteur supérieur à la limite autorisée.',
-                ], 422);
+                    'message' => "Commission balance threshold reached ({$limit} MAD). Please settle your platform fees to continue receiving requests.",
+                    'commission_balance_mad' => (float) $driverProfile->commission_balance,
+                    'max_driver_debt_mad' => $ledger->maxDebt(),
+                ], 403);
             }
         }
 
