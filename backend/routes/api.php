@@ -52,6 +52,8 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('requests')->middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/browse', [DeliveryRequestController::class, 'browse']);
+        // Any driver applicant (pending included, read-only markers — mobile Q4).
+        Route::get('/nearby', [DeliveryRequestController::class, 'nearby'])->middleware('has-driver-profile');
 
         Route::get('/', [DeliveryRequestController::class, 'index']);
         Route::post('/', [DeliveryRequestController::class, 'store']);

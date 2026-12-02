@@ -103,7 +103,7 @@ class DeliveryRequestService
             case 'pricing':
                 if (isset($data['proposed_price'])) {
                     $price = (float) $data['proposed_price'];
-                    $minPrice = (float) config('inhaz.min_price_mad', 20.0);
+                    $minPrice = app(SystemSettings::class)->float(SystemSettings::MIN_PRICE);
                     if ($price < $minPrice) {
                         throw new \DomainException("Le prix proposé ne peut pas être inférieur à {$minPrice} MAD");
                     }
@@ -175,7 +175,7 @@ class DeliveryRequestService
             return 'Le type de véhicule est obligatoire pour publier';
         }
 
-        $minPrice = (float) config('inhaz.min_price_mad', 20.0);
+        $minPrice = app(SystemSettings::class)->float(SystemSettings::MIN_PRICE);
         if (is_null($deliveryRequest->proposed_price) || (float) $deliveryRequest->proposed_price < $minPrice) {
             return "Le prix proposé ne peut pas être inférieur à {$minPrice} MAD";
         }

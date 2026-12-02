@@ -28,5 +28,8 @@ return [
         'truck' => ['base' => 120, 'per_km' => 9.0],
     ],
 
+    // US-401: default driver feed radius.
+    'nearby_radius_km' => (float) env('NEARBY_RADIUS_KM', 15),
+
     'location_update_interval_sec' => (int) env('LOCATION_UPDATE_INTERVAL_SEC', 10),
 ];

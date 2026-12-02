@@ -69,7 +69,7 @@ class OfferService
             throw new \DomainException('Vous ne pouvez pas faire une offre sur votre propre demande');
         }
 
-        $minPrice = (float) config('inhaz.min_price_mad', 20.0);
+        $minPrice = app(SystemSettings::class)->float(SystemSettings::MIN_PRICE);
         if ($price < $minPrice) {
             throw new \DomainException("Le montant minimum est de {$minPrice} MAD");
         }
