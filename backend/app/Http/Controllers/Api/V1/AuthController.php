@@ -41,7 +41,7 @@ class AuthController extends Controller
 
             // US-702 §4.2 — blocked accounts can't obtain tokens.
             if ($user->fresh()?->is_active === false) {
-                return response()->json(['message' => 'Ce compte a été suspendu. Contactez le support.'], 403);
+                return response()->json(['message' => __('messages.account_suspended')], 403);
             }
 
             return response()->json([

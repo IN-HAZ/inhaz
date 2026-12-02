@@ -132,6 +132,10 @@ class AuthService
             optional($user->customerProfile)->update(['email' => $data['email']]);
         }
 
+        if (isset($data['locale'])) {
+            $user->update(['locale' => $data['locale']]);
+        }
+
         return $user->fresh()->load('customerProfile');
     }
 }
