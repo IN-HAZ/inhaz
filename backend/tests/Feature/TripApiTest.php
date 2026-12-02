@@ -119,11 +119,25 @@ class TripApiTest extends TestCase
             'status' => 'AT_DESTINATION',
         ]);
 
+        // US-601: cash must be confirmed at the exact agreed price.
+        $this->actingAs($this->driver)->postJson("/api/v1/trips/{$trip->id}/transition", ['status' => 'DELIVERED'])
+            ->assertUnprocessable();
         $this->actingAs($this->driver)->postJson("/api/v1/trips/{$trip->id}/transition", [
-            'status' => 'DELIVERED',
-        ]);
+            'status' => 'DELIVERED', 'cash_collected' => (float) $trip->agreed_price - 10,
+        ])->assertUnprocessable();
+        $this->actingAs($this->driver)->postJson("/api/v1/trips/{$trip->id}/transition", [
+            'status' => 'DELIVERED', 'cash_collected' => $trip->agreed_price,
+        ])->assertOk();
 
         $this->assertDatabaseHas('delivery_requests', ['id' => $request->id, 'status' => 'COMPLETED']);
+
+        // Receipt: JSON for participants + signed printable link.
+        $receipt = $this->actingAs($this->driver)->getJson("/api/v1/trips/{$trip->id}/receipt", ['Accept-Language' => 'ar'])
+            ->assertOk()->assertJsonPath('receipt.payment_method', 'cash_on_delivery')->assertJsonPath('receipt.rtl', true)
+            ->json('receipt');
+        $this->assertEquals($trip->agreed_price, $receipt['total']);
+        $this->get($receipt['download_url'])->assertOk()->assertSee('dir="rtl"', false)->assertSee('نقداً عند التسليم');
+        $this->get(route('receipts.show', ['trip' => $trip->id]))->assertForbidden();
     }
 
     public function test_driver_can_cancel(): void

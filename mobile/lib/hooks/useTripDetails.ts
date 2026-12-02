@@ -20,7 +20,8 @@ export function useTripDetail(id: number) {
   });
 
   const transitionMutation = useMutation({
-    mutationFn: (status: string) => tripsApi.transition(id, status),
+    mutationFn: (args: string | { status: string; cashCollected?: number }) =>
+      typeof args === 'string' ? tripsApi.transition(id, args) : tripsApi.transition(id, args.status, args.cashCollected),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.detail(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.trips.waypoints(id) });

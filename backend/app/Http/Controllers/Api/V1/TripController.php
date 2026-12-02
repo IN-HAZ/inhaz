@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\TransitionTripRequest;
 use App\Http\Resources\RatingResource;
 use App\Http\Resources\TripResource;
 use App\Models\Trip;
+use App\Services\ReceiptBuilder;
 use App\Services\TripService;
 use DomainException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -65,8 +66,16 @@ class TripController extends Controller
     {
         $this->authorize('transition', $trip);
 
+        $status = TripStatus::from($request->validated('status'));
+        if ($status === TripStatus::Delivered
+            && abs((float) $request->validated('cash_collected') - (float) $trip->agreed_price) > 0.009) {
+            return response()->json([
+                'message' => "Le montant encaissé doit correspondre au prix convenu ({$trip->agreed_price} MAD).",
+            ], 422);
+        }
+
         try {
-            $this->tripService->transition($trip, TripStatus::from($request->validated('status')));
+            $this->tripService->transition($trip, $status);
         } catch (DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -141,5 +150,17 @@ class TripController extends Controller
         } catch (DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
+    }
+
+    /**
+     * US-601 §4.2 — digital receipt (JSON) + a signed link to the printable
+     * version, localized by Accept-Language. Only for delivered trips.
+     */
+    public function receipt(Request $request, Trip $trip, ReceiptBuilder $receipts): JsonResponse
+    {
+        $this->authorize('view', $trip);
+        abort_unless($trip->status === TripStatus::Delivered, 422, 'Le reçu est disponible après la livraison.');
+
+        return response()->json(['receipt' => $receipts->build($trip, app()->getLocale())]);
     }
 }

@@ -101,6 +101,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/driver/trips', [TripController::class, 'driverTrips'])->middleware('driver');
         Route::get('/client/trips', [TripController::class, 'clientTrips']);
 
+        Route::get('/trips/{trip}/receipt', [TripController::class, 'receipt']);
+
         // US-503 — trip chat.
         Route::get('/trips/{trip}/messages', [MessageController::class, 'index']);
         Route::post('/trips/{trip}/messages', [MessageController::class, 'store'])->middleware('throttle:60,1');
