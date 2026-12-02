@@ -46,9 +46,9 @@ class DatabaseSeeder extends Seeder
         }
 
         if ($client->deliveryRequests()->count() === 0) {
-            $this->seedRequest($client, 'Livraison de meubles', 'Un canapé et deux chaises', 'van', 250, 50,
+            $this->seedRequest($client, 'Livraison de meubles', 'Un canapé et deux chaises', 'fourgonnette', 250, 50,
                 ['Maarif, Casablanca', 33.5861, -7.6326], ['Ain Diab, Casablanca', 33.5928, -7.6800]);
-            $this->seedRequest($client, 'Réfrigérateur', 'Frigo 300L, à manipuler debout', 'van', 180, 70,
+            $this->seedRequest($client, 'Réfrigérateur', 'Frigo 300L, à manipuler debout', 'fourgonnette', 180, 70,
                 ['Gauthier, Casablanca', 33.5935, -7.6263], ['Hay Hassani, Casablanca', 33.5592, -7.6656]);
             $this->seedRequest($client, 'Cartons déménagement', '10 cartons moyens', 'triporteur', 80, 40,
                 ['Talborjt, Agadir', 30.4258, -9.5981], ['Hay Mohammadi, Agadir', 30.4012, -9.5602]);

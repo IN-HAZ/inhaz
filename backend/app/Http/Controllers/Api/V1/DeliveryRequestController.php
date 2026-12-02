@@ -9,6 +9,7 @@ use App\Http\Resources\DeliveryRequestResource;
 use App\Models\DeliveryRequest;
 use App\Services\DeliveryRequestService;
 use App\Services\NearbyRequestFeed;
+use App\Services\PriceEstimator;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -218,6 +219,28 @@ class DeliveryRequestController extends Controller
                 'message' => 'Demande publiée',
                 'request' => new DeliveryRequestResource($deliveryRequest),
             ]);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** US-303 — recommended price for this request (owner), or ad-hoc via ?distance_km. */
+    public function priceEstimate(Request $request, DeliveryRequest $deliveryRequest, PriceEstimator $estimator): JsonResponse
+    {
+        abort_unless($deliveryRequest->user_id === $request->user()->id, 403);
+        $v = $request->validate([
+            'vehicle_type' => ['nullable', 'string', 'max:30'],
+            'distance_km' => ['nullable', 'numeric', 'min:0', 'max:2000'],
+        ]);
+
+        $vehicle = $v['vehicle_type'] ?? $deliveryRequest->vehicle_type;
+        $distance = isset($v['distance_km']) ? (float) $v['distance_km'] : $estimator->distanceKm($deliveryRequest);
+        if (! $vehicle || $distance === null) {
+            return response()->json(['message' => 'Renseignez le trajet et le véhicule pour obtenir une estimation.'], 422);
+        }
+
+        try {
+            return response()->json(['estimate' => $estimator->estimate($vehicle, $distance)]);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

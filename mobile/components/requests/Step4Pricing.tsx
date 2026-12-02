@@ -4,12 +4,17 @@ import { Plus } from 'lucide-react-native';
 
 interface Step4PricingProps {
   proposedPrice: number;
+  /** US-303 — server-computed suggestion (null while loading / unavailable). */
+  estimate?: { recommended_price: number; min: number; max: number; distance_km: number } | null;
+  onUseSuggested?: (price: number) => void;
   onIncreasePrice: () => void;
   onDecreasePrice: () => void;
 }
 
 export function Step4Pricing({
   proposedPrice,
+  estimate,
+  onUseSuggested,
   onIncreasePrice,
   onDecreasePrice,
 }: Step4PricingProps) {
@@ -19,6 +24,18 @@ export function Step4Pricing({
       <Text className="text-xs text-gray-400 mb-6 text-center">
         Définissez un prix initial attractif. Les chauffeurs pourront contre-proposer en temps réel.
       </Text>
+
+      {estimate && (
+        <TouchableOpacity
+          onPress={() => onUseSuggested?.(estimate.recommended_price)}
+          className="bg-purple-50 border border-purple-200 rounded-xl px-4 py-2 mb-5 items-center"
+        >
+          <Text className="text-primary-800 font-bold text-sm">
+            Prix suggéré : {estimate.min} - {estimate.max} MAD
+          </Text>
+          <Text className="text-xs text-gray-500">≈ {estimate.distance_km} km · toucher pour appliquer {estimate.recommended_price} MAD</Text>
+        </TouchableOpacity>
+      )}
 
       <View className="flex-row items-center gap-4 mb-4">
         <TouchableOpacity

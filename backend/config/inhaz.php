@@ -23,9 +23,10 @@ return [
 
     // Per-vehicle pricing grid (MAD) used by the price recommender (US-303).
     'pricing_grid' => [
-        'triporteur' => ['base' => 20, 'per_km' => 3.0],
-        'van' => ['base' => 50, 'per_km' => 5.0],
-        'truck' => ['base' => 120, 'per_km' => 9.0],
+        'moto' => ['base' => 20, 'per_km' => 2.5],
+        'triporteur' => ['base' => 25, 'per_km' => 4.0],
+        'fourgonnette' => ['base' => 50, 'per_km' => 7.0],
+        'camion' => ['base' => 100, 'per_km' => 12.0],
     ],
 
     // US-401: default driver feed radius.

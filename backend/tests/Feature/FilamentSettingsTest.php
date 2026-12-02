@@ -25,14 +25,14 @@ class FilamentSettingsTest extends TestCase
             ->assertOk()
             ->set('data.commission_rate', 10)
             ->set('data.min_price', 25)
-            ->set('data.pricing_grid.van.per_km', 6)
+            ->set('data.pricing_grid.fourgonnette.per_km', 6)
             ->call('save')
             ->assertHasNoErrors();
 
         $s = app(SystemSettings::class);
         $this->assertSame(10.0, $s->float(SystemSettings::COMMISSION_RATE));
         $this->assertSame(25.0, $s->float(SystemSettings::MIN_PRICE));
-        $this->assertEquals(6, $s->get(SystemSettings::PRICING_GRID)['van']['per_km']);
+        $this->assertEquals(6, $s->get(SystemSettings::PRICING_GRID)['fourgonnette']['per_km']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'settings.updated']);
     }
 

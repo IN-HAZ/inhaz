@@ -78,7 +78,23 @@ export interface PresignedUrlItem {
   headers?: Record<string, string | string[]>;
 }
 
+export interface PriceEstimate {
+  vehicle_type: string;
+  distance_km: number;
+  recommended_price: number;
+  min: number;
+  max: number;
+}
+
 export const requestsApi = {
+  /** US-303 — recommended price for a draft (stops + vehicle). */
+  priceEstimate: async (id: number, vehicleType?: string): Promise<PriceEstimate> => {
+    const response = await apiClient.get<{ estimate: PriceEstimate }>(`/requests/${id}/price-estimate`, {
+      params: vehicleType ? { vehicle_type: vehicleType } : undefined,
+    });
+    return response.data.estimate;
+  },
+
   list: async (page = 1) => {
     const response = await apiClient.get<{ requests: DeliveryRequestItem[]; pagination: Pagination }>(
       `/requests?page=${page}`

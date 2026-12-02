@@ -32,6 +32,7 @@ import { Step1Locations } from './Step1Locations';
 import { Step2Package } from './Step2Package';
 import { Step3Vehicle } from './Step3Vehicle';
 import { Step4Pricing } from './Step4Pricing';
+import type { PriceEstimate } from '@/lib/api/requests';
 import { Step5Review } from './Step5Review';
 
 const VEHICLE_OPTIONS: VehicleOption[] = [
@@ -121,6 +122,7 @@ export function RequestWizard({
   const [weightKg,      setWeightKg]      = useState('');
   const [photos,        setPhotos]        = useState<PhotoItem[]>([]);
   const [vehicleType,   setVehicleType]   = useState('');
+  const [priceEstimate, setPriceEstimate] = useState<PriceEstimate | null>(null);
   const [proposedPrice, setProposedPrice] = useState(20);
   const [isSaving,      setIsSaving]      = useState(false);
   const [isPublishing,  setIsPublishing]  = useState(false);
@@ -391,6 +393,11 @@ export function RequestWizard({
         setStep(3);
       } else if (step === 3) {
         await requestsApi.patchStep(draftId, 'vehicle', { vehicle_type: vehicleType });
+        // US-303: fetch the suggestion; pre-fill it when the user hasn't moved the price yet.
+        requestsApi.priceEstimate(draftId, vehicleType).then((est) => {
+          setPriceEstimate(est);
+          setProposedPrice((p) => (p <= 20 ? est.recommended_price : p));
+        }).catch(() => setPriceEstimate(null));
         setStep(4);
       } else if (step === 4) {
         await requestsApi.patchStep(draftId, 'pricing', { proposed_price: proposedPrice });
@@ -567,7 +574,7 @@ export function RequestWizard({
         )}
         {step === 3 && <Step3Vehicle vehicleOptions={VEHICLE_OPTIONS} selectedVehicleType={vehicleType} onSelectVehicle={setVehicleType} />}
         {step === 4 && (
-          <Step4Pricing proposedPrice={proposedPrice} onIncreasePrice={() => setProposedPrice((p) => p + 10)} onDecreasePrice={() => setProposedPrice((p) => Math.max(20, p - 10))} />
+          <Step4Pricing proposedPrice={proposedPrice} estimate={priceEstimate} onUseSuggested={setProposedPrice} onIncreasePrice={() => setProposedPrice((p) => p + 10)} onDecreasePrice={() => setProposedPrice((p) => Math.max(20, p - 10))} />
         )}
         {step === 5 && (
           <Step5Review stops={stops} description={description} weightKg={weightKg} photos={photos} vehicleType={vehicleType} proposedPrice={proposedPrice} isPublishing={isPublishing} onPublish={handlePublish} />
