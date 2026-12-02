@@ -42,7 +42,7 @@ class CommissionLedgerTest extends TestCase
     {
         $driver = User::find($trip->driver_user_id);
         foreach (['DRIVER_EN_ROUTE', 'AT_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'AT_DESTINATION', 'DELIVERED'] as $status) {
-            $this->actingAs($driver)->postJson("/api/v1/trips/{$trip->id}/transition", ['status' => $status])->assertOk();
+            $this->actingAs($driver)->postJson("/api/v1/trips/{$trip->id}/transition", ['status' => $status, 'cash_collected' => $trip->agreed_price])->assertOk();
         }
     }
 

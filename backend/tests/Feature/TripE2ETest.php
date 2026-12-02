@@ -107,6 +107,7 @@ class TripE2ETest extends TestCase
         // 8. Delivered
         $response = $this->actingAs($driver)->postJson("/api/v1/trips/{$trip->id}/transition", [
             'status' => 'DELIVERED',
+            'cash_collected' => $trip->agreed_price,
         ]);
         $response->assertOk()
             ->assertJsonPath('trip.status', 'DELIVERED');

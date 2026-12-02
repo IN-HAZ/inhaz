@@ -63,6 +63,22 @@ export function getStatusLabel(status: string): string {
   return labels[status] || status;
 }
 
+export interface TripReceipt {
+  number: string;
+  trip_id: number;
+  rtl: boolean;
+  client_name: string | null;
+  driver_name: string | null;
+  vehicle_type: string | null;
+  origin: string | null;
+  destination: string | null;
+  picked_up_at: string | null;
+  delivered_at: string | null;
+  total: number;
+  commission_note: { rate_percent: number; amount: number };
+  download_url: string;
+}
+
 export const tripsApi = {
   get: async (id: number) => {
     const response = await apiClient.get<{ trip: TripItem }>(`/trips/${id}`);
@@ -83,12 +99,18 @@ export const tripsApi = {
     return response.data;
   },
 
-  transition: async (id: number, status: string) => {
+  /** US-601: DELIVERED requires the exact cash collected (= agreed price). */
+  transition: async (id: number, status: string, cashCollected?: number) => {
     const response = await apiClient.post<{ message: string; trip: TripItem }>(
       `/trips/${id}/transition`,
-      { status }
+      cashCollected != null ? { status, cash_collected: cashCollected } : { status }
     );
     return response.data;
+  },
+
+  receipt: async (id: number): Promise<TripReceipt> => {
+    const response = await apiClient.get<{ receipt: TripReceipt }>(`/trips/${id}/receipt`);
+    return response.data.receipt;
   },
 
   cancel: async (id: number, reason: string) => {

@@ -47,9 +47,10 @@ export default function TripDetailScreen() {
   const { driverPosition } = useTripRealtime(trip ? trip.id : null);
   const { error: gpsError } = useDriverLocationBroadcast(isDriver && tripActive);
 
-  const handleTransition = async (status: string) => {
+  const handleTransition = async (status: string, cashCollected?: number) => {
     try {
-      await transitionStatus(status);
+      await transitionStatus(cashCollected != null ? { status, cashCollected } : status);
+      if (status === 'DELIVERED') router.push(`/trips/${trip!.id}/receipt`);
     } catch (e: any) {
       Alert.alert('Erreur', getErrorMessage(e));
     }
@@ -181,8 +182,25 @@ export default function TripDetailScreen() {
         )}
 
         {nextStatus && !isCompleted && trip.status !== 'CANCELLED' && (
-          <TouchableOpacity onPress={() => Alert.alert('Avancer', `Passer \u00e0 "${getStatusLabel(nextStatus)}" ?`, [{ text: 'Annuler', style: 'cancel' }, { text: 'Confirmer', onPress: () => handleTransition(nextStatus) }])} disabled={isTransitioning} className={`bg-primary-800 py-4 rounded-xl items-center mb-3 ${isTransitioning ? 'opacity-60' : ''}`}>
-            <Text className="text-white font-bold text-sm">{isTransitioning ? 'En cours...' : `Marquer: ${getStatusLabel(nextStatus)}`}</Text>
+          <TouchableOpacity
+            onPress={() =>
+              nextStatus === 'DELIVERED'
+                ? Alert.alert('Encaissement', `Confirmez avoir reçu ${Number(trip.agreed_price).toFixed(0)} MAD en espèces.`, [
+                    { text: 'Annuler', style: 'cancel' },
+                    { text: 'Confirmer', onPress: () => handleTransition(nextStatus, Number(trip.agreed_price)) },
+                  ])
+                : Alert.alert('Avancer', `Passer \u00e0 "${getStatusLabel(nextStatus)}" ?`, [{ text: 'Annuler', style: 'cancel' }, { text: 'Confirmer', onPress: () => handleTransition(nextStatus) }])
+            }
+            disabled={isTransitioning}
+            className={`bg-primary-800 py-4 rounded-xl items-center mb-3 ${isTransitioning ? 'opacity-60' : ''}`}
+          >
+            <Text className="text-white font-bold text-sm">
+              {isTransitioning
+                ? 'En cours...'
+                : nextStatus === 'DELIVERED'
+                  ? `Confirmer l'encaissement (${Number(trip.agreed_price).toFixed(0)} MAD)`
+                  : `Marquer: ${getStatusLabel(nextStatus)}`}
+            </Text>
           </TouchableOpacity>
         )}
 
@@ -202,6 +220,12 @@ export default function TripDetailScreen() {
               </TouchableOpacity>
             </View>
           </View>
+        )}
+
+        {isCompleted && (
+          <TouchableOpacity onPress={() => router.push(`/trips/${trip.id}/receipt`)} className="bg-white border border-gray-200 py-3 rounded-xl items-center mb-3">
+            <Text className="text-primary-800 font-semibold text-sm">Voir le reçu</Text>
+          </TouchableOpacity>
         )}
 
         {isCompleted && !showRate && (
