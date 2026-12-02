@@ -45,7 +45,33 @@ export interface GeoRegion {
  * `apiClient` directly. `nearbyDrivers` is mock-backed until the backend
  * ships the nearby endpoint (Phase B).
  */
+export interface LedgerEntry {
+  type: "commission" | "settlement";
+  id: string;
+  trip_id: number | null;
+  amount: number;
+  gross?: number;
+  rate?: number;
+  reference?: string;
+  at: string | null;
+}
+
+export interface DriverLedger {
+  balance_due: number;
+  max_debt: number;
+  rate_percent: number;
+  blocked: boolean;
+  gross_earnings: number;
+  entries: LedgerEntry[];
+}
+
 export const driverApi = {
+  /** US-602 — commission ledger. */
+  getLedger: async (): Promise<DriverLedger> => {
+    const response = await apiClient.get<DriverLedger>("/driver/ledger");
+    return response.data;
+  },
+
   getDashboardSummary: async (): Promise<DashboardSummaryResponse> => {
     const response = await apiClient.get<DashboardSummaryResponse>(
       "/driver/dashboard-summary"

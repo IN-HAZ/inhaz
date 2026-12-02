@@ -59,6 +59,7 @@ export default function DriverLayout() {
         <Tabs.Screen name="documents/index" options={{ href: null }} />
         <Tabs.Screen name="documents/upload" options={{ href: null }} />
         <Tabs.Screen name="dashboard" options={{ href: null }} />
+        <Tabs.Screen name="ledger" options={{ href: null }} />
       </Tabs>
     </RoleGuard>
   );

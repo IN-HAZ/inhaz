@@ -263,8 +263,8 @@ export default function DriverDashboardScreen() {
                                 </Text>
                             </View>
 
-                            {/* Commission Balance */}
-                            <View className="flex-1 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+                            {/* Commission Balance — opens the ledger (US-602) */}
+                            <TouchableOpacity onPress={() => router.push("/(driver)/ledger")} className="flex-1 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
                                 <View className="w-8 h-8 rounded-xl bg-amber-50 items-center justify-center mb-2">
                                     <CreditCard size={18} color="#D97706" />
                                 </View>
@@ -277,7 +277,8 @@ export default function DriverDashboardScreen() {
                                         MAD
                                     </Text>
                                 </Text>
-                            </View>
+                                <Text className="text-[10px] text-primary-800 mt-1">Voir le détail ›</Text>
+                            </TouchableOpacity>
                         </View>
                     )}
                 </View>

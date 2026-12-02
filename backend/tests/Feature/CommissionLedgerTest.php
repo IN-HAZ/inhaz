@@ -142,4 +142,23 @@ class CommissionLedgerTest extends TestCase
 
         $this->actingAs($driver)->postJson('/api/v1/driver/toggle-online')->assertOk();
     }
+
+    /** US-602 — driver ledger endpoint. */
+    public function test_driver_ledger_lists_commissions_and_settlements(): void
+    {
+        $trip = $this->acceptOffer(170);
+        $this->deliver($trip);
+        $driver = User::find($trip->driver_user_id);
+        $admin = User::factory()->admin()->create();
+        app(CommissionLedger::class)->settle($driver->driverProfile, 10, 'CASH-1', $admin);
+
+        $res = $this->actingAs($driver)->getJson('/api/v1/driver/ledger')->assertOk();
+
+        $this->assertEquals(11.25, $res->json('balance_due'));
+        $this->assertEquals(170, $res->json('gross_earnings'));
+        $this->assertEqualsCanonicalizing(['commission', 'settlement'], collect($res->json('entries'))->pluck('type')->all());
+        $this->assertFalse($res->json('blocked'));
+
+        $this->actingAs(User::factory()->create())->getJson('/api/v1/driver/ledger')->assertForbidden();
+    }
 }
