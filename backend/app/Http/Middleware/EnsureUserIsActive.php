@@ -12,7 +12,7 @@ class EnsureUserIsActive
     {
         if (! $request->user()?->is_active) {
             return response()->json([
-                'message' => 'Ce compte a été désactivé.',
+                'message' => __('messages.account_disabled'),
             ], 401);
         }
 

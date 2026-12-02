@@ -93,7 +93,7 @@ class OfferService
 
         $minPrice = app(SystemSettings::class)->float(SystemSettings::MIN_PRICE);
         if ($price < $minPrice) {
-            throw new \DomainException("Le montant minimum est de {$minPrice} MAD");
+            throw new \DomainException(__('messages.min_price', ['amount' => $minPrice]));
         }
 
         return DB::transaction(function () use ($deliveryRequest, $user, $price, $message) {
@@ -150,7 +150,7 @@ class OfferService
     {
         $minPrice = app(SystemSettings::class)->float(SystemSettings::MIN_PRICE);
         if ($price < $minPrice) {
-            throw new \DomainException("Le montant minimum est de {$minPrice} MAD");
+            throw new \DomainException(__('messages.min_price', ['amount' => $minPrice]));
         }
 
         return DB::transaction(function () use ($offer, $actor, $price, $message) {
@@ -158,13 +158,13 @@ class OfferService
             $offer = Offer::lockForUpdate()->findOrFail($offer->id);
 
             if (! $offer->isPending() || ! $deliveryRequest->isOpen()) {
-                throw new \DomainException('Cette négociation est terminée.');
+                throw new \DomainException(__('messages.negotiation_closed'));
             }
 
             $by = $actor->id === $deliveryRequest->user_id ? OfferRound::BY_CLIENT : OfferRound::BY_DRIVER;
 
             if ($offer->awaiting !== $by) {
-                throw new \DomainException("Ce n'est pas à vous de répondre : en attente de l'autre partie.");
+                throw new \DomainException(__('messages.not_your_turn'));
             }
 
             $offer->update([

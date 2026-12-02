@@ -7,6 +7,15 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Symfony's test requests default to "Accept-Language: en-us"; the
+        // app's default (and the assertions) are French — see SetLocale.
+        $this->withHeader('Accept-Language', 'fr');
+    }
+
     /**
      * All API tests authenticate through the Sanctum guard by default,
      * matching the `auth:sanctum` middleware used across routes/api.php.
