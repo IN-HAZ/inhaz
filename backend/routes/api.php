@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ComplaintController;
+use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\DeliveryRequestController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\DriverLedgerController;
@@ -16,6 +17,10 @@ use App\Http\Controllers\DocumentController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    // EPIC-09 — public content (legal pages, FAQ).
+    Route::get('/content/{slug}', [ContentController::class, 'page'])->whereIn('slug', ['privacy', 'terms', 'about']);
+    Route::get('/faq', [ContentController::class, 'faq']);
+
     Route::get('/health', function () {
         return response()->json([
             'status' => 'ok',

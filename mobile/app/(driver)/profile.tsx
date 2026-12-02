@@ -1,3 +1,4 @@
+import { InfoLinks } from '@/components/settings/InfoLinks';
 import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -189,6 +190,8 @@ export default function DriverProfileScreen() {
             <ChevronRight size={18} color="#9CA3AF" />
           </TouchableOpacity>
         )}
+
+        <View className="-mx-4 mt-4"><InfoLinks /></View>
 
         <TouchableOpacity
           onPress={handleLogout}

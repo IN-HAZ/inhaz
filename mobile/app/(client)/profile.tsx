@@ -1,3 +1,4 @@
+import { InfoLinks } from '@/components/settings/InfoLinks';
 import { useState } from 'react';
 import {
   View,
@@ -360,6 +361,7 @@ export default function ClientProfileScreen() {
 
         {/* ===== Déconnexion ===== */}
         <Text className={sectionLabel}>Général</Text>
+        <InfoLinks />
         <TouchableOpacity
           onPress={handleLogout}
           activeOpacity={0.7}
