@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ComplaintController;
 use App\Http\Controllers\Api\V1\DeliveryRequestController;
 use App\Http\Controllers\Api\V1\DriverController;
 use App\Http\Controllers\Api\V1\DriverPublicProfileController;
@@ -96,6 +97,11 @@ Route::prefix('v1')->group(function () {
         Route::get('/trips/{trip}/messages', [MessageController::class, 'index']);
         Route::post('/trips/{trip}/messages', [MessageController::class, 'store'])->middleware('throttle:60,1');
         Route::get('/messages/{message}/photo', [MessageController::class, 'photo'])->name('messages.photo');
+
+        // US-603 — disputes.
+        Route::post('/trips/{trip}/dispute', [ComplaintController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/complaints', [ComplaintController::class, 'index']);
+        Route::get('/complaints/{complaint}/photos/{index}', [ComplaintController::class, 'photo'])->whereNumber('index');
 
         // Client home map: online drivers around a point.
         Route::get('/drivers/nearby', NearbyDriverController::class);
