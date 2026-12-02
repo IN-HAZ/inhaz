@@ -147,6 +147,12 @@ export default function TripDetailScreen() {
         )}
         {isDriver && gpsError && <Text className="text-xs text-red-500 mb-3">{gpsError}</Text>}
 
+        {trip.status !== 'CANCELLED' && trip.status !== 'PENDING' && (
+          <TouchableOpacity onPress={() => router.push(`/trips/${trip.id}/dispute`)} className="py-2 items-center mb-3">
+            <Text className="text-red-600 text-sm">Signaler un problème</Text>
+          </TouchableOpacity>
+        )}
+
         {trip.status !== 'CANCELLED' && (
           <TouchableOpacity onPress={() => router.push(`/trips/${trip.id}/chat`)} className="bg-white border border-gray-200 py-3 rounded-xl items-center mb-3">
             <Text className="text-primary-800 font-semibold text-sm">Discuter avec {isDriver ? 'le client' : 'le chauffeur'}</Text>
