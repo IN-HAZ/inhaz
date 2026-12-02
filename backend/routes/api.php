@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ComplaintController;
 use App\Http\Controllers\Api\V1\DeliveryRequestController;
 use App\Http\Controllers\Api\V1\DriverController;
+use App\Http\Controllers\Api\V1\DriverLedgerController;
 use App\Http\Controllers\Api\V1\DriverPublicProfileController;
 use App\Http\Controllers\Api\V1\DriverVerificationController;
 use App\Http\Controllers\Api\V1\MessageController;
@@ -48,6 +49,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/documents/{document}/view', [DocumentController::class, 'show']);
             Route::post('/vehicle', [DriverController::class, 'storeVehicle']);
             Route::get('/dashboard-summary', [DriverController::class, 'dashboardSummary']);
+            Route::get('/ledger', DriverLedgerController::class);
             Route::post('/toggle-online', [DriverController::class, 'toggleOnline']);
             // ~1 ping / 5s expected (spec 01 §2.3); allow bursts, block floods.
             Route::post('/location', [DriverController::class, 'updateLocation'])->middleware('throttle:30,1');
