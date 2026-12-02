@@ -23,6 +23,7 @@ class DeliveryRequestE2ETest extends TestCase
         $createResponse = $this->actingAs($this->client)->postJson('/api/v1/requests', [
             'title' => 'Colis urgent Casablanca to Rabat',
             'description' => 'Documents juridiques importants',
+            'vehicle_type' => 'van',
             'proposed_price' => 350,
             'stops' => [
                 [

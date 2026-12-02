@@ -38,6 +38,18 @@ return [
             'report' => false,
         ],
 
+        // Request photos uploaded through the API (RequestPhotoService). This
+        // disk was referenced but never defined: every real upload threw
+        // "Disk [private] does not have a configured driver" (tests only
+        // passed because they Storage::fake('private')).
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

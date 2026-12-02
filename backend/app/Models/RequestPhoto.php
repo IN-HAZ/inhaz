@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'delivery_request_id',
+    'disk',
     'file_path',
     'file_name',
     'file_type',
@@ -19,6 +21,15 @@ class RequestPhoto extends Model
 {
     use HasFactory;
 
+    public const DISK_PRIVATE = 'private';
+
+    public const DISK_S3 = 's3';
+
+    public function storage(): Filesystem
+    {
+        return Storage::disk($this->disk ?: self::DISK_PRIVATE);
+    }
+
     public function deliveryRequest(): BelongsTo
     {
         return $this->belongsTo(DeliveryRequest::class);
@@ -26,18 +37,18 @@ class RequestPhoto extends Model
 
     public function getUrl(): string
     {
-        return Storage::disk('private')->url($this->file_path);
+        return $this->storage()->url($this->file_path);
     }
 
     public function getTemporaryUrl(int $expiration = 3600): string
     {
-        return Storage::disk('private')->temporaryUrl($this->file_path, now()->addSeconds($expiration));
+        return $this->storage()->temporaryUrl($this->file_path, now()->addSeconds($expiration));
     }
 
     public function deleteFile(): bool
     {
-        if ($this->file_path && Storage::disk('private')->exists($this->file_path)) {
-            return Storage::disk('private')->delete($this->file_path);
+        if ($this->file_path && $this->storage()->exists($this->file_path)) {
+            return $this->storage()->delete($this->file_path);
         }
 
         return true;

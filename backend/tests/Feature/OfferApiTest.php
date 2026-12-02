@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DeliveryRequest;
 use App\Models\Offer;
+use App\Models\Trip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
@@ -21,7 +22,7 @@ class OfferApiTest extends TestCase
     {
         parent::setUp();
         $this->client = User::factory()->create(['role' => 'client']);
-        $this->driver = User::factory()->create(['role' => 'driver']);
+        $this->driver = User::factory()->approvedDriver()->create();
     }
 
     public function test_unauthenticated_user_cannot_create_offer(): void
@@ -60,16 +61,83 @@ class OfferApiTest extends TestCase
 
     public function test_cannot_offer_on_own_request(): void
     {
+        // A (driver-mode) user who also posted the request cannot bid on it.
         $request = DeliveryRequest::factory()->create([
             'status' => 'OPEN',
-            'user_id' => $this->client->id,
+            'user_id' => $this->driver->id,
         ]);
 
-        $response = $this->actingAs($this->client)->postJson("/api/v1/requests/{$request->id}/offers", [
+        $response = $this->actingAs($this->driver)->postJson("/api/v1/requests/{$request->id}/offers", [
             'price' => 200,
         ]);
 
         $response->assertStatus(422);
+    }
+
+    public function test_client_without_approved_driver_profile_cannot_bid(): void
+    {
+        $request = DeliveryRequest::factory()->create(['status' => 'OPEN']);
+
+        $this->actingAs($this->client)->postJson("/api/v1/requests/{$request->id}/offers", [
+            'price' => 200,
+        ])->assertStatus(403);
+
+        $pendingDriver = User::factory()->driver()->create();
+        $pendingDriver->driverProfile()->create(['status' => 'PENDING']);
+
+        $this->actingAs($pendingDriver)->postJson("/api/v1/requests/{$request->id}/offers", [
+            'price' => 200,
+        ])->assertStatus(403);
+    }
+
+    public function test_bid_below_minimum_price_is_rejected(): void
+    {
+        $request = DeliveryRequest::factory()->create(['status' => 'OPEN']);
+
+        $this->actingAs($this->driver)->postJson("/api/v1/requests/{$request->id}/offers", [
+            'price' => 15,
+        ])->assertStatus(422)->assertJsonPath('message', 'Le montant minimum est de 20 MAD');
+    }
+
+    public function test_driver_can_rebid_after_withdrawing(): void
+    {
+        // Regression: UNIQUE(delivery_request_id, user_id) made this a 500.
+        $request = DeliveryRequest::factory()->create(['status' => 'OPEN']);
+
+        $offerId = $this->actingAs($this->driver)->postJson("/api/v1/requests/{$request->id}/offers", ['price' => 200])
+            ->assertStatus(201)->json('offer.id');
+        $this->actingAs($this->driver)->postJson("/api/v1/offers/{$offerId}/withdraw")->assertOk();
+
+        $this->actingAs($this->driver)->postJson("/api/v1/requests/{$request->id}/offers", ['price' => 180])
+            ->assertStatus(201)
+            ->assertJsonPath('offer.status', 'PENDING');
+    }
+
+    public function test_accepted_offer_cannot_be_withdrawn_or_rejected(): void
+    {
+        $request = DeliveryRequest::factory()->create(['status' => 'MATCHED', 'user_id' => $this->client->id]);
+        $offer = Offer::factory()->create([
+            'delivery_request_id' => $request->id,
+            'user_id' => $this->driver->id,
+            'status' => 'ACCEPTED',
+        ]);
+
+        $this->actingAs($this->driver)->postJson("/api/v1/offers/{$offer->id}/withdraw")->assertStatus(422);
+        $this->actingAs($this->client)->postJson("/api/v1/offers/{$offer->id}/reject")->assertStatus(422);
+        $this->assertEquals('ACCEPTED', $offer->fresh()->status->value);
+    }
+
+    public function test_second_offer_on_same_request_cannot_be_accepted(): void
+    {
+        $request = DeliveryRequest::factory()->create(['status' => 'OPEN', 'user_id' => $this->client->id]);
+        $otherDriver = User::factory()->approvedDriver()->create();
+        $o1 = Offer::factory()->create(['delivery_request_id' => $request->id, 'user_id' => $this->driver->id, 'status' => 'PENDING']);
+        $o2 = Offer::factory()->create(['delivery_request_id' => $request->id, 'user_id' => $otherDriver->id, 'status' => 'PENDING']);
+
+        $this->actingAs($this->client)->postJson("/api/v1/offers/{$o1->id}/accept")->assertOk()->assertJsonStructure(['trip_id']);
+        // Was a 500 (uncaught DomainException); must be a clean 422 and no 2nd trip.
+        $this->actingAs($this->client)->postJson("/api/v1/offers/{$o2->id}/accept")->assertStatus(422);
+        $this->assertEquals(1, Trip::where('delivery_request_id', $request->id)->count());
     }
 
     public function test_cannot_offer_on_draft_request(): void
@@ -151,7 +219,7 @@ class OfferApiTest extends TestCase
             'user_id' => $this->driver->id,
             'status' => 'PENDING',
         ]);
-        $otherDriver = User::factory()->create(['role' => 'driver']);
+        $otherDriver = User::factory()->approvedDriver()->create();
         $other = Offer::factory()->create([
             'delivery_request_id' => $request->id,
             'user_id' => $otherDriver->id,
@@ -202,7 +270,7 @@ class OfferApiTest extends TestCase
     public function test_cannot_withdraw_other_drivers_offer(): void
     {
         $request = DeliveryRequest::factory()->create(['status' => 'OPEN']);
-        $otherDriver = User::factory()->create(['role' => 'driver']);
+        $otherDriver = User::factory()->approvedDriver()->create();
         $offer = Offer::factory()->create([
             'delivery_request_id' => $request->id,
             'user_id' => $otherDriver->id,

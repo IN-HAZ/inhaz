@@ -13,9 +13,15 @@ class OfferPolicy
         return $user->id === $deliveryRequest->user_id;
     }
 
+    /**
+     * Only drivers in driver mode with an APPROVED profile may bid
+     * (tech spec §4.1 / §4.3). Previously any authenticated user could.
+     */
     public function create(User $user, DeliveryRequest $deliveryRequest): bool
     {
-        return true;
+        return $user->isDriver()
+            && $user->driverProfile !== null
+            && $user->driverProfile->isApproved();
     }
 
     public function accept(User $user, Offer $offer): bool

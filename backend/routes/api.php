@@ -45,7 +45,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/vehicle', [DriverController::class, 'storeVehicle']);
             Route::get('/dashboard-summary', [DriverController::class, 'dashboardSummary']);
             Route::post('/toggle-online', [DriverController::class, 'toggleOnline']);
-            Route::post('/location', [DriverController::class, 'updateLocation']);
+            // ~1 ping / 5s expected (spec 01 §2.3); allow bursts, block floods.
+            Route::post('/location', [DriverController::class, 'updateLocation'])->middleware('throttle:30,1');
         });
     });
 
@@ -66,7 +67,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/{deliveryRequest}/photos', [RequestPhotoController::class, 'store']);
         Route::get('/{deliveryRequest}/photos', [RequestPhotoController::class, 'index']);
 
-        Route::post('/{deliveryRequest}/offers', [OfferController::class, 'store']);
+        // Spec 01 §4.3: bidding endpoints are throttled against scripted bidding.
+        Route::post('/{deliveryRequest}/offers', [OfferController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/{deliveryRequest}/offers', [OfferController::class, 'index']);
     });
 

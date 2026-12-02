@@ -39,7 +39,15 @@ class DeliveryRequestController extends Controller
 
     public function store(StoreDeliveryRequestRequest $request): JsonResponse
     {
-        $deliveryRequest = $this->deliveryRequestService->create($request->user(), $request->validated(), $request->stops ?? []);
+        $data = $request->validated();
+        $stops = $data['stops'] ?? [];
+        unset($data['stops']);
+
+        try {
+            $deliveryRequest = $this->deliveryRequestService->create($request->user(), $data, $stops);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json([
             'message' => 'Demande créée avec succès',
@@ -51,7 +59,7 @@ class DeliveryRequestController extends Controller
     {
         $this->authorize('view', $deliveryRequest);
 
-        $deliveryRequest->load('stops');
+        $deliveryRequest->load(['stops', 'photos'])->loadCount('offers');
 
         return response()->json([
             'request' => new DeliveryRequestResource($deliveryRequest),

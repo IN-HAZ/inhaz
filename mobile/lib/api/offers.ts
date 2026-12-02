@@ -66,7 +66,7 @@ export const offersApi = {
   },
 
   acceptOffer: async (offerId: number) => {
-    const response = await apiClient.post<{ message: string; offer: OfferItem }>(
+    const response = await apiClient.post<{ message: string; offer: OfferItem; trip_id: number }>(
       `/offers/${offerId}/accept`
     );
     return response.data;

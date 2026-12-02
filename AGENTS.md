@@ -33,7 +33,7 @@ $DOCKER php artisan test --filter=OfferApiTest # single test/class
 $DOCKER ./vendor/bin/pint                      # PHP formatter
 ```
 
-Tests use SQLite `:memory:` (configured in `backend/phpunit.xml`) — no DB setup needed.
+Tests run against **Postgres** (`inhaz_testing` database on the `postgres` container, forced in `backend/phpunit.xml`) — run them inside the php container. `backend/.env.testing` holds a dummy but valid `APP_KEY`.
 
 ## Gotchas
 

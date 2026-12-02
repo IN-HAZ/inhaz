@@ -11,6 +11,9 @@ return [
     |
     */
 
+    // Floor for proposed prices and driver bids (spec 05, US-401 §4.2).
+    'min_price_mad' => (float) env('MIN_PRICE_MAD', 20.00),
+
     'max_commission_debt_mad' => (float) env('MAX_COMMISSION_DEBT_MAD', 200.00),
 
     'default_commission_rate' => (float) env('DEFAULT_COMMISSION_RATE', 0.10),

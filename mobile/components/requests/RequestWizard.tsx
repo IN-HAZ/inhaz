@@ -465,10 +465,10 @@ export function RequestWizard({
       const list = await requestsApi.getPresignedUrls(draftId, [{ filename: item.fileName, content_type: 'image/jpeg' }]);
       if (!list?.length) throw new Error();
       const { photo_key, upload_url } = list[0];
-      try {
-        const blob = await fileUriToBlob(item.uri);
-        await putToSignedUrl(upload_url, blob, 'image/jpeg');
-      } catch {}
+      // An upload failure must surface as a failed photo — never confirm a
+      // key whose object was not written (the backend now verifies this too).
+      const blob = await fileUriToBlob(item.uri);
+      await putToSignedUrl(upload_url, blob, 'image/jpeg');
       await requestsApi.confirmPhoto(draftId, photo_key);
       setPhotos((prev) => prev.map((p) => p.id === item.id ? { ...p, status: 'uploaded', photoKey: photo_key } : p));
     } catch {

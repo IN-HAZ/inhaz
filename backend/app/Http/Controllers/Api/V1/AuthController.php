@@ -14,8 +14,6 @@ class AuthController extends Controller
 {
     public function __construct(private AuthService $authService) {}
 
-    private const OTP_TTL_MINUTES = 5;
-
     public function sendOtp(SendOtpRequest $request): JsonResponse
     {
         try {

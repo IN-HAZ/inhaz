@@ -55,7 +55,6 @@ class DriverDashboardTest extends TestCase
 
         // Active trip
         $activeTrip = Trip::factory()->create([
-            'delivery_request_id' => $request->id,
             'driver_user_id' => $driverUser->id,
             'client_user_id' => $client->id,
             'status' => TripStatus::InTransit,

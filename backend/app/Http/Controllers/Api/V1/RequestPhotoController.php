@@ -19,6 +19,10 @@ class RequestPhotoController extends Controller
 
     public function __construct(private RequestPhotoService $requestPhotoService) {}
 
+    private const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'heic'];
+
+    private const MAX_PHOTOS_PER_REQUEST = 10;
+
     public function presignedUrls(Request $request, DeliveryRequest $deliveryRequest): JsonResponse
     {
         $this->authorize('update', $deliveryRequest);
@@ -28,46 +32,43 @@ class RequestPhotoController extends Controller
         }
 
         $request->validate([
-            'files' => ['required', 'array', 'min:1'],
-            'files.*.filename' => ['required', 'string'],
-            'files.*.content_type' => ['nullable', 'string'],
-            'files.*.file_size' => ['nullable', 'integer'],
+            'files' => ['required', 'array', 'min:1', 'max:'.self::MAX_PHOTOS_PER_REQUEST],
+            'files.*.filename' => ['required', 'string', 'max:255'],
+            'files.*.content_type' => ['nullable', 'string', 'in:image/jpeg,image/png,image/webp,image/heic'],
+            'files.*.file_size' => ['nullable', 'integer', 'max:10485760'],
         ]);
 
+        if ($deliveryRequest->photos()->count() + count($request->input('files')) > self::MAX_PHOTOS_PER_REQUEST) {
+            return response()->json(['message' => 'Nombre maximum de photos atteint ('.self::MAX_PHOTOS_PER_REQUEST.')'], 422);
+        }
+
+        $disk = Storage::disk(RequestPhoto::DISK_S3);
         $results = [];
 
         foreach ($request->input('files') as $file) {
-            $extension = pathinfo($file['filename'], PATHINFO_EXTENSION) ?: 'jpg';
+            // Never trust the client extension: whitelist it, default to jpg.
+            $extension = mb_strtolower(pathinfo($file['filename'], PATHINFO_EXTENSION));
+            if (! in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
+                $extension = 'jpg';
+            }
             $photoKey = sprintf('requests/%d/photos/%s.%s', $deliveryRequest->id, Str::uuid(), $extension);
             $contentType = $file['content_type'] ?? 'image/jpeg';
 
             try {
-                if (class_exists(\Aws\S3\S3Client::class)) {
-                    $s3Client = new \Aws\S3\S3Client([
-                        'version' => 'latest',
-                        'region' => config('filesystems.disks.s3.region', env('AWS_DEFAULT_REGION', 'us-east-1')),
-                        'credentials' => [
-                            'key' => config('filesystems.disks.s3.key', env('AWS_ACCESS_KEY_ID', '')),
-                            'secret' => config('filesystems.disks.s3.secret', env('AWS_SECRET_ACCESS_KEY', '')),
-                        ],
-                    ]);
-                    $cmd = $s3Client->getCommand('PutObject', [
-                        'Bucket' => config('filesystems.disks.s3.bucket', env('AWS_BUCKET', 'inhaz-bucket')),
-                        'Key' => $photoKey,
-                        'ContentType' => $contentType,
-                    ]);
-                    $presignedReq = $s3Client->createPresignedRequest($cmd, '+15 minutes');
-                    $uploadUrl = (string) $presignedReq->getUri();
-                } else {
-                    $uploadUrl = Storage::disk('s3')->temporaryUploadUrl($photoKey, now()->addMinutes(15));
-                }
+                // Goes through the configured s3 disk, so AWS_ENDPOINT /
+                // path-style (RustFS in dev) are honoured. The previous
+                // hand-built S3Client ignored the endpoint entirely.
+                $signed = $disk->temporaryUploadUrl($photoKey, now()->addMinutes(15), ['ContentType' => $contentType]);
             } catch (\Throwable $e) {
-                $uploadUrl = url("/api/v1/mock-s3-upload/{$photoKey}");
+                report($e);
+
+                return response()->json(['message' => 'Stockage des photos indisponible, réessayez plus tard'], 503);
             }
 
             $results[] = [
                 'photo_key' => $photoKey,
-                'upload_url' => $uploadUrl,
+                'upload_url' => $signed['url'],
+                'headers' => $signed['headers'] ?? [],
             ];
         }
 
@@ -83,21 +84,32 @@ class RequestPhotoController extends Controller
         }
 
         $request->validate([
-            'photo_key' => ['required', 'string'],
+            'photo_key' => ['required', 'string', 'max:255'],
         ]);
 
         $photoKey = $request->input('photo_key');
         $expectedPrefix = "requests/{$deliveryRequest->id}/photos/";
 
-        if (! str_starts_with($photoKey, $expectedPrefix)) {
+        if (! str_starts_with($photoKey, $expectedPrefix) || str_contains($photoKey, '..')) {
             return response()->json(['message' => 'Le photo_key ne correspond pas à cette demande'], 422);
         }
 
+        if ($deliveryRequest->photos()->where('file_path', $photoKey)->exists()) {
+            return response()->json(['message' => 'Photo déjà confirmée'], 422);
+        }
+
+        $disk = Storage::disk(RequestPhoto::DISK_S3);
+
+        if (! $disk->exists($photoKey)) {
+            return response()->json(['message' => 'Fichier non trouvé dans le stockage, l\'upload a-t-il réussi ?'], 422);
+        }
+
         $photo = $deliveryRequest->photos()->create([
+            'disk' => RequestPhoto::DISK_S3,
             'file_path' => $photoKey,
             'file_name' => basename($photoKey),
-            'file_type' => 'image/jpeg',
-            'file_size' => 0,
+            'file_type' => $disk->mimeType($photoKey) ?: 'image/jpeg',
+            'file_size' => $disk->size($photoKey) ?: 0,
         ]);
 
         return response()->json([
@@ -139,11 +151,17 @@ class RequestPhotoController extends Controller
     {
         $this->authorize('view', $photo);
 
-        if (! Storage::disk('private')->exists($photo->file_path)) {
+        $disk = $photo->storage();
+
+        if (! $disk->exists($photo->file_path)) {
             return response()->json(['message' => 'Fichier introuvable'], 404);
         }
 
-        return Storage::disk('private')->download($photo->file_path, $photo->file_name);
+        // Streamed through the API (auth header stays on our side) for both
+        // the private and s3 disks.
+        return $disk->response($photo->file_path, $photo->file_name, [
+            'Cache-Control' => 'private, max-age=300',
+        ]);
     }
 
     public function destroy(Request $request, RequestPhoto $photo): JsonResponse
