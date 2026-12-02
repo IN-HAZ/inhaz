@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\UpdateDeliveryRequestRequest;
 use App\Http\Resources\DeliveryRequestResource;
 use App\Models\DeliveryRequest;
 use App\Services\DeliveryRequestService;
+use App\Services\NearbyRequestFeed;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -170,6 +171,40 @@ class DeliveryRequestController extends Controller
                 'last_page' => $requests->lastPage(),
             ],
         ]);
+    }
+
+    /**
+     * US-401 — open requests near the driver (default 15 km, max 50 km).
+     * Falls back to the driver's last reported GPS position.
+     */
+    public function nearby(Request $request, NearbyRequestFeed $feed): JsonResponse
+    {
+        $validated = $request->validate([
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'radius_km' => ['nullable', 'numeric', 'min:1', 'max:50'],
+            'vehicle_type' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $user = $request->user();
+        $profile = $user->driverProfile;
+
+        $lat = $validated['latitude'] ?? $profile?->current_latitude;
+        $lng = $validated['longitude'] ?? $profile?->current_longitude;
+
+        if ($lat === null || $lng === null) {
+            return response()->json(['message' => 'Position inconnue : activez la localisation.'], 422);
+        }
+
+        $requests = $feed->find(
+            $user,
+            (float) $lat,
+            (float) $lng,
+            (float) ($validated['radius_km'] ?? config('inhaz.nearby_radius_km', 15)),
+            $validated['vehicle_type'] ?? null,
+        );
+
+        return response()->json(['requests' => $requests]);
     }
 
     public function publish(Request $request, DeliveryRequest $deliveryRequest): JsonResponse

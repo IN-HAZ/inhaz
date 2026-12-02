@@ -158,22 +158,25 @@ export const requestsApi = {
   },
 
   /**
-   * Nearby open requests in the geo/marker shape (W9 driver home).
-   *
-   * `browse()` returns `BrowseRequest` (addresses, no map coordinates), which
-   * can't feed the map markers or the live list — those operate on the
-   * `NearbyRequest` shape (position + addresses + distance). This seam is
-   * mock-backed until the backend ships `GET /requests/nearby` (Phase B);
-   * with the flag off it returns an empty set so nothing breaks.
+   * Nearby open requests in the geo/marker shape (W9 driver home, US-401):
+   * `GET /requests/nearby` — OPEN requests whose pickup is within the radius
+   * (default 15 km server-side), ordered by distance. Without a region the
+   * backend uses the driver's last reported GPS position.
    */
   nearbyRequests: async (
-    page = 1,
+    _page = 1,
     region?: { latitude: number; longitude: number; radiusKm?: number }
   ): Promise<NearbyRequest[]> => {
     if (USE_MOCK) {
       return mockNearbyRequests(region);
     }
-    // Phase B: real `GET /requests/nearby` replaces this.
-    return [];
+    const params: Record<string, number> = {};
+    if (region) {
+      params.latitude = region.latitude;
+      params.longitude = region.longitude;
+      if (region.radiusKm) params.radius_km = region.radiusKm;
+    }
+    const response = await apiClient.get<{ requests: NearbyRequest[] }>('/requests/nearby', { params });
+    return response.data.requests;
   },
 };

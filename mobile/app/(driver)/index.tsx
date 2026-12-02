@@ -129,7 +129,7 @@ export default function DriverHomeScreen() {
     }
   }, [isDriverApproved, currentLocation]);
 
-  // Baseline nearby requests — geo/marker shape, mock-backed until Phase B.
+  // Baseline nearby requests — geo/marker shape (GET /requests/nearby, US-401).
   // Unapproved drivers still see the markers read-only (Q4).
   const nearbyQuery = useQuery({
     queryKey: queryKeys.nearby.requests,
