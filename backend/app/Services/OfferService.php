@@ -13,10 +13,19 @@ use Illuminate\Support\Facades\DB;
 
 class OfferService
 {
+    /**
+     * Accept an offer and create the trip.
+     *
+     * The parent delivery request row is locked first: every offer of the
+     * same request serialises on it, so two concurrent accepts of two
+     * *different* offers can no longer both succeed (spec 01 §2.4, tech spec §8).
+     */
     public function accept(Offer $offer, User $client): Trip
     {
         return DB::transaction(function () use ($offer, $client) {
+            $deliveryRequest = DeliveryRequest::lockForUpdate()->findOrFail($offer->delivery_request_id);
             $offer = Offer::lockForUpdate()->findOrFail($offer->id);
+            $offer->setRelation('deliveryRequest', $deliveryRequest);
 
             if (! $offer->canBeAccepted()) {
                 throw new \DomainException('Cette offre ne peut plus être acceptée.');
@@ -24,7 +33,7 @@ class OfferService
 
             $offer->accept();
 
-            $offer->deliveryRequest->offers()
+            $deliveryRequest->offers()
                 ->where('id', '!=', $offer->id)
                 ->where('status', OfferStatus::Pending)
                 ->update([
@@ -32,7 +41,7 @@ class OfferService
                     'rejection_reason' => 'Offre concurrente acceptée',
                 ]);
 
-            $offer->deliveryRequest->update(['status' => DeliveryRequestStatus::Matched]);
+            $deliveryRequest->update(['status' => DeliveryRequestStatus::Matched]);
 
             return Trip::create([
                 'delivery_request_id' => $offer->delivery_request_id,
@@ -56,21 +65,68 @@ class OfferService
             throw new \DomainException('Vous ne pouvez pas faire une offre sur votre propre demande');
         }
 
-        $existing = Offer::where('delivery_request_id', $deliveryRequest->id)
-            ->where('user_id', $user->id)
-            ->where('status', OfferStatus::Pending)
-            ->exists();
-
-        if ($existing) {
-            throw new \DomainException('Vous avez déjà une offre en cours pour cette demande');
+        $minPrice = (float) config('inhaz.min_price_mad', 20.0);
+        if ($price < $minPrice) {
+            throw new \DomainException("Le montant minimum est de {$minPrice} MAD");
         }
 
-        return Offer::create([
-            'delivery_request_id' => $deliveryRequest->id,
-            'user_id' => $user->id,
-            'status' => OfferStatus::Pending,
-            'price' => $price,
-            'message' => $message,
-        ]);
+        return DB::transaction(function () use ($deliveryRequest, $user, $price, $message) {
+            // offers(delivery_request_id, user_id) is UNIQUE: one row per driver
+            // per request. A driver who withdrew / was rejected re-bids by
+            // re-activating that row instead of hitting the constraint (500).
+            $existing = Offer::where('delivery_request_id', $deliveryRequest->id)
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                if ($existing->isPending()) {
+                    throw new \DomainException('Vous avez déjà une offre en cours pour cette demande');
+                }
+
+                if ($existing->isAccepted()) {
+                    throw new \DomainException('Votre offre a déjà été acceptée');
+                }
+
+                $existing->update([
+                    'status' => OfferStatus::Pending,
+                    'price' => $price,
+                    'message' => $message,
+                    'rejection_reason' => null,
+                ]);
+
+                return $existing->fresh();
+            }
+
+            return Offer::create([
+                'delivery_request_id' => $deliveryRequest->id,
+                'user_id' => $user->id,
+                'status' => OfferStatus::Pending,
+                'price' => $price,
+                'message' => $message,
+            ]);
+        });
+    }
+
+    public function reject(Offer $offer, ?string $reason): Offer
+    {
+        if (! $offer->canBeRejected()) {
+            throw new \DomainException('Cette offre ne peut plus être rejetée.');
+        }
+
+        $offer->reject($reason);
+
+        return $offer->fresh();
+    }
+
+    public function withdraw(Offer $offer): Offer
+    {
+        if (! $offer->canBeWithdrawn()) {
+            throw new \DomainException('Cette offre ne peut plus être retirée.');
+        }
+
+        $offer->withdraw();
+
+        return $offer->fresh();
     }
 }

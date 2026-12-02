@@ -49,12 +49,17 @@ class OfferController extends Controller
     {
         $this->authorize('accept', $offer);
 
-        $trip = $this->offerService->accept($offer, $request->user());
+        try {
+            $trip = $this->offerService->accept($offer, $request->user());
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json([
             'message' => 'Offre acceptée',
             'offer' => new OfferResource($offer->fresh()),
-            'trip' => new TripResource($trip), // Might be useful, but prompt only requested 'offer', I will stick to prompt or just return offer. Prompt says: Return response()->json(['message' => 'Offre acceptée', 'offer' => new OfferResource($offer->fresh())])
+            'trip' => new TripResource($trip),
+            'trip_id' => $trip->id,
         ]);
     }
 
@@ -62,11 +67,15 @@ class OfferController extends Controller
     {
         $this->authorize('reject', $offer);
 
-        $offer->reject($request->validated('rejection_reason'));
+        try {
+            $offer = $this->offerService->reject($offer, $request->validated('rejection_reason'));
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json([
             'message' => 'Offre rejetée',
-            'offer' => new OfferResource($offer->fresh()),
+            'offer' => new OfferResource($offer),
         ]);
     }
 
@@ -74,11 +83,15 @@ class OfferController extends Controller
     {
         $this->authorize('withdraw', $offer);
 
-        $offer->withdraw();
+        try {
+            $offer = $this->offerService->withdraw($offer);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json([
             'message' => 'Offre retirée',
-            'offer' => new OfferResource($offer->fresh()),
+            'offer' => new OfferResource($offer),
         ]);
     }
 }

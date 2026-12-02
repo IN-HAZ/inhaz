@@ -13,28 +13,33 @@ class TripService
 {
     public function transition(Trip $trip, TripStatus $newStatus): Trip
     {
-        $allowed = $trip->status->nextStatus();
+        return DB::transaction(function () use ($trip, $newStatus) {
+            // Lock so two rapid taps / retries cannot both pass the state check.
+            $trip = Trip::lockForUpdate()->findOrFail($trip->id);
 
-        if ($allowed !== $newStatus) {
-            throw new \DomainException("Transition de {$trip->status->value} vers {$newStatus->value} non autorisée.");
-        }
+            if ($trip->status->nextStatus() !== $newStatus) {
+                throw new \DomainException("Transition de {$trip->status->value} vers {$newStatus->value} non autorisée.");
+            }
 
-        $trip->transitionTo($newStatus->value);
+            $trip->transitionTo($newStatus->value);
 
-        if ($newStatus === TripStatus::Delivered) {
-            $trip->deliveryRequest->update(['status' => DeliveryRequestStatus::Completed]);
-        }
+            if ($newStatus === TripStatus::Delivered) {
+                $trip->deliveryRequest->update(['status' => DeliveryRequestStatus::Completed]);
+            }
 
-        return $trip->fresh();
+            return $trip->fresh();
+        });
     }
 
     public function cancel(Trip $trip, string $reason): Trip
     {
-        if (! $trip->canBeCancelled()) {
-            throw new \DomainException('Ce trajet ne peut plus être annulé.');
-        }
-
         return DB::transaction(function () use ($trip, $reason) {
+            $trip = Trip::lockForUpdate()->findOrFail($trip->id);
+
+            if (! $trip->canBeCancelled()) {
+                throw new \DomainException('Ce trajet ne peut plus être annulé.');
+            }
+
             $trip->cancel($reason);
             $trip->deliveryRequest->update(['status' => DeliveryRequestStatus::Cancelled]);
 

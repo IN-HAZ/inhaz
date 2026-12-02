@@ -75,6 +75,7 @@ export interface CreateRequestPayload {
 export interface PresignedUrlItem {
   photo_key: string;
   upload_url: string;
+  headers?: Record<string, string | string[]>;
 }
 
 export const requestsApi = {
@@ -145,21 +146,15 @@ export const requestsApi = {
     return response.data;
   },
 
-  /**
-   * Driver-facing request detail (W6 §6.4). Mock-backed until the backend
-   * lets drivers read a single request (Phase B); with the flag off it falls
-   * back to the browse list — today's only driver-visible source.
-   */
+  /** Driver-facing request detail (W6 §6.4): `GET /requests/{id}` (OPEN requests only). */
   getForDriver: async (id: number): Promise<BrowseRequest> => {
     if (USE_MOCK) {
       return mockRequestDetailForDriver(id);
     }
-    const { requests } = await offersApi.browse(1);
-    const found = requests.find((r) => r.id === id);
-    if (!found) {
-      throw new Error('Demande introuvable.');
-    }
-    return found;
+    // The backend policy lets drivers read any OPEN request directly; the old
+    // fallback scanned only page 1 of /browse and missed older requests.
+    const response = await apiClient.get<{ request: BrowseRequest }>(`/requests/${id}`);
+    return response.data.request;
   },
 
   /**

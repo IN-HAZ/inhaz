@@ -3,25 +3,52 @@
 namespace App\Services;
 
 use App\Enums\DeliveryRequestStatus;
+use App\Enums\OfferStatus;
 use App\Models\DeliveryRequest;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 class DeliveryRequestService
 {
+    /**
+     * Create a request. It is always persisted as DRAFT first, then promoted
+     * to OPEN through publish() so the publish invariants are enforced on
+     * every path (no more "OPEN request without stops/price").
+     *
+     * - status=DRAFT            → stays a draft.
+     * - status=OPEN             → must be publishable, otherwise DomainException (422).
+     * - no status, empty body   → draft (wizard flow).
+     * - no status, full body    → auto-published when publishable, else kept as draft.
+     */
     public function create(User $user, array $data = [], array $stops = []): DeliveryRequest
     {
-        if (! isset($data['status'])) {
-            $data['status'] = empty($data) ? DeliveryRequestStatus::Draft : DeliveryRequestStatus::Open;
-        }
+        $requestedStatus = $data['status'] ?? null;
+        unset($data['status']);
+        $data['vehicle_type'] = isset($data['vehicle_type']) ? mb_strtolower($data['vehicle_type']) : null;
 
-        $deliveryRequest = $user->deliveryRequests()->create($data);
+        return DB::transaction(function () use ($user, $data, $stops, $requestedStatus) {
+            $deliveryRequest = $user->deliveryRequests()->create(
+                array_merge($data, ['status' => DeliveryRequestStatus::Draft])
+            );
 
-        foreach ($stops as $index => $stop) {
-            $stop['order'] = $stop['order'] ?? $index;
-            $deliveryRequest->stops()->create($stop);
-        }
+            foreach ($stops as $index => $stop) {
+                $stop['order'] = $stop['order'] ?? $index;
+                $deliveryRequest->stops()->create($stop);
+            }
 
-        return $deliveryRequest->load(['stops', 'photos']);
+            $wantsOpen = $requestedStatus === DeliveryRequestStatus::Open->value;
+            $autoPublish = $requestedStatus === null && (! empty(array_filter($data)) || ! empty($stops));
+
+            if ($wantsOpen) {
+                return $this->publish($deliveryRequest);
+            }
+
+            if ($autoPublish && $this->publishabilityError($deliveryRequest) === null) {
+                return $this->publish($deliveryRequest);
+            }
+
+            return $deliveryRequest->load(['stops', 'photos']);
+        });
     }
 
     public function patchStep(DeliveryRequest $deliveryRequest, string $step, array $data): DeliveryRequest
@@ -76,8 +103,9 @@ class DeliveryRequestService
             case 'pricing':
                 if (isset($data['proposed_price'])) {
                     $price = (float) $data['proposed_price'];
-                    if ($price < 20.0) {
-                        throw new \DomainException('Le prix proposé ne peut pas être inférieur à 20 MAD');
+                    $minPrice = (float) config('inhaz.min_price_mad', 20.0);
+                    if ($price < $minPrice) {
+                        throw new \DomainException("Le prix proposé ne peut pas être inférieur à {$minPrice} MAD");
                     }
                     $deliveryRequest->update(['proposed_price' => $price]);
                 }
@@ -96,9 +124,20 @@ class DeliveryRequestService
             throw new \DomainException('Cette demande ne peut plus être modifiée');
         }
 
-        $deliveryRequest->update($data);
+        if (array_key_exists('vehicle_type', $data) && $data['vehicle_type'] !== null) {
+            $data['vehicle_type'] = mb_strtolower($data['vehicle_type']);
+        }
 
-        return $deliveryRequest->fresh(['stops', 'photos']);
+        return DB::transaction(function () use ($deliveryRequest, $data) {
+            $deliveryRequest->update($data);
+
+            // An OPEN request is visible to drivers: it must stay publishable.
+            if ($deliveryRequest->isOpen() && ($error = $this->publishabilityError($deliveryRequest->fresh())) !== null) {
+                throw new \DomainException($error);
+            }
+
+            return $deliveryRequest->fresh(['stops', 'photos']);
+        });
     }
 
     public function publish(DeliveryRequest $deliveryRequest): DeliveryRequest
@@ -107,23 +146,8 @@ class DeliveryRequestService
             throw new \DomainException('Seules les demandes en brouillon peuvent être publiées');
         }
 
-        $pickupCount = $deliveryRequest->stops()->where('type', 'PICKUP')->count();
-        $destCount = $deliveryRequest->stops()->where('type', 'DESTINATION')->count();
-
-        if ($pickupCount < 1 || $destCount < 1) {
-            throw new \DomainException('Il faut au moins un point de retrait (PICKUP) et une destination');
-        }
-
-        if (empty($deliveryRequest->description)) {
-            throw new \DomainException('La description du colis est obligatoire pour publier');
-        }
-
-        if (empty($deliveryRequest->vehicle_type)) {
-            throw new \DomainException('Le type de véhicule est obligatoire pour publier');
-        }
-
-        if (is_null($deliveryRequest->proposed_price) || (float) $deliveryRequest->proposed_price < 20.0) {
-            throw new \DomainException('Le prix proposé ne peut pas être inférieur à 20 MAD');
+        if (($error = $this->publishabilityError($deliveryRequest)) !== null) {
+            throw new \DomainException($error);
         }
 
         $deliveryRequest->update(['status' => DeliveryRequestStatus::Open]);
@@ -131,18 +155,57 @@ class DeliveryRequestService
         return $deliveryRequest->fresh(['stops', 'photos']);
     }
 
+    /**
+     * Returns the first reason the request cannot be OPEN, or null if it can.
+     */
+    public function publishabilityError(DeliveryRequest $deliveryRequest): ?string
+    {
+        $pickupCount = $deliveryRequest->stops()->where('type', 'PICKUP')->count();
+        $destCount = $deliveryRequest->stops()->where('type', 'DESTINATION')->count();
+
+        if ($pickupCount < 1 || $destCount < 1) {
+            return 'Il faut au moins un point de retrait (PICKUP) et une destination';
+        }
+
+        if (empty($deliveryRequest->description)) {
+            return 'La description du colis est obligatoire pour publier';
+        }
+
+        if (empty($deliveryRequest->vehicle_type)) {
+            return 'Le type de véhicule est obligatoire pour publier';
+        }
+
+        $minPrice = (float) config('inhaz.min_price_mad', 20.0);
+        if (is_null($deliveryRequest->proposed_price) || (float) $deliveryRequest->proposed_price < $minPrice) {
+            return "Le prix proposé ne peut pas être inférieur à {$minPrice} MAD";
+        }
+
+        return null;
+    }
+
     public function cancel(DeliveryRequest $deliveryRequest, ?string $reason = null): DeliveryRequest
     {
-        if (! $deliveryRequest->canBeCancelled()) {
-            throw new \DomainException('Cette demande ne peut pas être annulée');
-        }
+        return DB::transaction(function () use ($deliveryRequest, $reason) {
+            $deliveryRequest = DeliveryRequest::lockForUpdate()->findOrFail($deliveryRequest->id);
 
-        if ($reason) {
-            $deliveryRequest->cancel($reason);
-        } else {
-            $deliveryRequest->update(['status' => DeliveryRequestStatus::Cancelled]);
-        }
+            if (! $deliveryRequest->canBeCancelled()) {
+                throw new \DomainException('Cette demande ne peut pas être annulée');
+            }
 
-        return $deliveryRequest->fresh(['stops', 'photos']);
+            $deliveryRequest->update([
+                'status' => DeliveryRequestStatus::Cancelled,
+                'cancellation_reason' => $reason,
+            ]);
+
+            // Drivers must not keep "pending" bids on a dead request.
+            $deliveryRequest->offers()
+                ->where('status', OfferStatus::Pending)
+                ->update([
+                    'status' => OfferStatus::Rejected,
+                    'rejection_reason' => 'Demande annulée par le client',
+                ]);
+
+            return $deliveryRequest->fresh(['stops', 'photos']);
+        });
     }
 }

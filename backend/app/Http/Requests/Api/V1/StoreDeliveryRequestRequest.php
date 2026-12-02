@@ -19,6 +19,7 @@ class StoreDeliveryRequestRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:2000'],
             'package_weight' => ['nullable', 'numeric', 'min:0.1', 'max:9999'],
             'package_dimensions' => ['nullable', 'string', 'max:50'],
+            'vehicle_type' => ['nullable', 'string', 'max:50'],
             'proposed_price' => ['nullable', 'numeric', 'min:0'],
             'budget_min' => ['nullable', 'numeric', 'min:0'],
             'budget_max' => ['nullable', 'numeric', 'min:0', 'gte:budget_min'],

@@ -44,3 +44,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Runtime storage (uploads, fake test disks) — never commit
+/storage/app/private/*
+/storage/framework/testing/*

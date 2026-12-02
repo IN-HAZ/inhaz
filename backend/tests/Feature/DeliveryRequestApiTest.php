@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\DeliveryRequest;
+use App\Models\Offer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DeliveryRequestApiTest extends TestCase
@@ -33,7 +35,12 @@ class DeliveryRequestApiTest extends TestCase
         $response = $this->actingAs($this->client)->postJson('/api/v1/requests', [
             'title' => 'Colis important',
             'description' => 'Documents sensibles',
+            'vehicle_type' => 'Van',
             'proposed_price' => 200.00,
+            'stops' => [
+                ['type' => 'PICKUP', 'order' => 0, 'address' => 'Casa'],
+                ['type' => 'DESTINATION', 'order' => 1, 'address' => 'Rabat'],
+            ],
         ]);
 
         $response->assertStatus(201)
@@ -52,7 +59,65 @@ class DeliveryRequestApiTest extends TestCase
             'user_id' => $this->client->id,
             'title' => 'Colis important',
             'status' => 'OPEN',
+            'vehicle_type' => 'van',
         ]);
+    }
+
+    public function test_incomplete_request_is_kept_as_draft_instead_of_published(): void
+    {
+        // Regression: any non-empty body used to create an OPEN request with
+        // no stops / no price, bypassing publish() validation entirely.
+        $response = $this->actingAs($this->client)->postJson('/api/v1/requests', [
+            'title' => 'Colis incomplet',
+            'description' => 'Sans arrêts ni prix',
+        ]);
+
+        $response->assertStatus(201)->assertJsonPath('request.status', 'DRAFT');
+    }
+
+    public function test_explicit_open_status_with_incomplete_payload_is_rejected(): void
+    {
+        $response = $this->actingAs($this->client)->postJson('/api/v1/requests', [
+            'status' => 'OPEN',
+            'title' => 'Colis incomplet',
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertDatabaseMissing('delivery_requests', ['title' => 'Colis incomplet']);
+    }
+
+    public function test_open_request_cannot_be_updated_below_minimum_price(): void
+    {
+        $request = DeliveryRequest::factory()->create([
+            'user_id' => $this->client->id,
+            'status' => 'OPEN',
+            'description' => 'x',
+            'vehicle_type' => 'van',
+            'proposed_price' => 100,
+        ]);
+        $request->stops()->create(['type' => 'PICKUP', 'order' => 0, 'address' => 'A']);
+        $request->stops()->create(['type' => 'DESTINATION', 'order' => 1, 'address' => 'B']);
+
+        $this->actingAs($this->client)
+            ->putJson("/api/v1/requests/{$request->id}", ['proposed_price' => 5])
+            ->assertStatus(422);
+
+        $this->assertEquals('100.00', $request->fresh()->proposed_price);
+    }
+
+    public function test_cancelling_open_request_rejects_pending_offers(): void
+    {
+        $request = DeliveryRequest::factory()->create(['user_id' => $this->client->id, 'status' => 'OPEN']);
+        $offer = Offer::factory()->create([
+            'delivery_request_id' => $request->id,
+            'status' => 'PENDING',
+        ]);
+
+        $this->actingAs($this->client)
+            ->postJson("/api/v1/requests/{$request->id}/cancel", ['cancellation_reason' => 'Plus besoin'])
+            ->assertOk();
+
+        $this->assertEquals('REJECTED', $offer->fresh()->status->value);
     }
 
     public function test_client_can_create_request_with_stops(): void
@@ -343,6 +408,10 @@ class DeliveryRequestApiTest extends TestCase
         $step2Res->assertOk();
 
         // 4. Batch presigned URLs & photo confirm
+        Storage::fake('s3');
+        Storage::disk('s3')->buildTemporaryUploadUrlsUsing(
+            fn (string $path) => ['url' => "https://s3.test/{$path}?sig=1", 'headers' => []]
+        );
         $presignedRes = $this->actingAs($this->client)->postJson("/api/v1/requests/{$requestId}/photos/presigned-urls", [
             'files' => [
                 ['filename' => 'photo1.jpg', 'content_type' => 'image/jpeg', 'file_size' => 1024],
@@ -351,10 +420,22 @@ class DeliveryRequestApiTest extends TestCase
         $presignedRes->assertOk()->assertJsonCount(1);
         $photoKey = $presignedRes->json('0.photo_key');
 
+        // Confirm is refused until the object really exists in storage.
+        $this->actingAs($this->client)->postJson("/api/v1/requests/{$requestId}/photos/confirm", [
+            'photo_key' => $photoKey,
+        ])->assertStatus(422);
+
+        Storage::disk('s3')->put($photoKey, 'fake-jpeg-bytes');
+
         $confirmRes = $this->actingAs($this->client)->postJson("/api/v1/requests/{$requestId}/photos/confirm", [
             'photo_key' => $photoKey,
         ]);
         $confirmRes->assertStatus(201);
+
+        // The stored photo is readable through the API (was 404: wrong disk).
+        $this->actingAs($this->client)
+            ->get($confirmRes->json('photo.url'))
+            ->assertOk();
 
         // 5. Patch Step 3: vehicle
         $step3Res = $this->actingAs($this->client)->patchJson("/api/v1/requests/{$requestId}", [

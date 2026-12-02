@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\DriverProfileStatus;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -54,6 +55,20 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'role' => 'driver',
         ]);
+    }
+
+    /**
+     * A driver in driver mode with an APPROVED driver profile — the only kind
+     * of user allowed to bid (OfferPolicy::create).
+     */
+    public function approvedDriver(): static
+    {
+        return $this->driver()->afterCreating(function (User $user) {
+            $user->driverProfile()->firstOrCreate([], [
+                'status' => DriverProfileStatus::Approved,
+                'approved_at' => now(),
+            ]);
+        });
     }
 
     /**

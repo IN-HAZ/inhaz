@@ -25,10 +25,16 @@ export default function OffersScreen() {
 
   const acceptMutation = useMutation({
     mutationFn: (offerId: number) => offersApi.acceptOffer(offerId),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['offers', id] });
       queryClient.invalidateQueries({ queryKey: ['request', id] });
       queryClient.invalidateQueries({ queryKey: ['requests'] });
+      if (res.trip_id) {
+        router.replace(`/trips/${res.trip_id}`);
+      }
+    },
+    onError: (err: any) => {
+      Alert.alert('Erreur', err?.response?.data?.message ?? "Impossible d'accepter cette offre.");
     },
   });
 
@@ -36,6 +42,9 @@ export default function OffersScreen() {
     mutationFn: (offerId: number) => offersApi.rejectOffer(offerId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['offers', id] });
+    },
+    onError: (err: any) => {
+      Alert.alert('Erreur', err?.response?.data?.message ?? 'Impossible de rejeter cette offre.');
     },
   });
 

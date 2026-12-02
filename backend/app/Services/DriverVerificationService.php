@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DocumentType;
 use App\Enums\DriverProfileStatus;
+use App\Enums\UserRole;
 use App\Models\DriverDocument;
 use App\Models\DriverProfile;
 
@@ -39,6 +40,7 @@ class DriverVerificationService
                 'rejected_at' => now(),
                 'rejection_reason' => $reason,
             ]);
+            $this->revokeDriverMode($driverProfile);
         }
 
         return $document->fresh();
@@ -64,7 +66,24 @@ class DriverVerificationService
             'rejection_reason' => $reason,
         ]);
 
+        $this->revokeDriverMode($driverProfile);
+
         return $driverProfile->fresh();
+    }
+
+    /**
+     * A rejected driver must lose driver privileges immediately: role=driver
+     * is what the `driver` middleware and OfferPolicy trust, and it was left
+     * untouched on rejection, so a rejected driver could keep bidding.
+     */
+    protected function revokeDriverMode(DriverProfile $driverProfile): void
+    {
+        $driverProfile->update(['is_online' => false]);
+
+        $user = $driverProfile->user;
+        if ($user && $user->isDriver()) {
+            $user->update(['role' => UserRole::Client]);
+        }
     }
 
     protected function checkAllDocumentsApproved(DriverProfile $driverProfile): void

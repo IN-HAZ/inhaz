@@ -21,14 +21,15 @@ class OfferE2ETest extends TestCase
     {
         parent::setUp();
         $this->client = User::factory()->create(['role' => 'client']);
-        $this->driver1 = User::factory()->create(['role' => 'driver']);
-        $this->driver2 = User::factory()->create(['role' => 'driver']);
+        $this->driver1 = User::factory()->approvedDriver()->create();
+        $this->driver2 = User::factory()->approvedDriver()->create();
     }
 
     public function test_full_marketplace_lifecycle(): void
     {
         // 1. Client creates a request
         $createResponse = $this->actingAs($this->client)->postJson('/api/v1/requests', [
+            'status' => 'DRAFT',
             'title' => 'Livraison urgent',
             'description' => 'Carton de 5 kg',
             'vehicle_type' => 'voiture',

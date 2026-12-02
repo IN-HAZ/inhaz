@@ -21,7 +21,7 @@ class TripApiTest extends TestCase
     {
         parent::setUp();
         $this->client = User::factory()->create(['role' => 'client']);
-        $this->driver = User::factory()->create(['role' => 'driver']);
+        $this->driver = User::factory()->approvedDriver()->create();
     }
 
     public function test_unauthenticated_user_cannot_view_trip(): void
