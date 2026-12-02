@@ -1,11 +1,21 @@
 # inHAZ — User Stories & Implementation Status Matrix
 
 **Repository:** `inHAZ` (P2P Urban Freight Platform — Morocco)  
-**Last Updated:** 2026-09-23  
+**Last Updated:** 2026-12-02  
 **Total Epics:** 10  
 **Total User Stories:** 39  
 
 ---
+
+## 🛠️ Architecture Review Log (2026-12-02, branches `fix/architecture-review`, `8_02`, `8_03`, `8_04`, `4_01`)
+
+| Area | Change |
+| :--- | :--- |
+| **Bidding integrity** | Accept locks the delivery request row (no more 2 trips per request); `trips.delivery_request_id`/`offer_id` UNIQUE; accept/reject/withdraw errors are 422 not 500; withdrawn/rejected drivers can re-bid; min bid 20 MAD. |
+| **Authorization** | Only approved drivers in driver mode can bid (any user could); rejecting a driver revokes driver mode; approved drivers can see photos of OPEN requests. |
+| **Request invariants** | `POST /requests` always goes through `publish()` validation (previously any non-empty body created an OPEN request without stops/price); OPEN requests must stay publishable on update; cancelling rejects pending offers. |
+| **Photos / storage** | `private` disk was undefined (all real uploads crashed); `league/flysystem-aws-s3-v3` was missing (s3 disk unusable); presigned uploads now honour `AWS_ENDPOINT`, are verified on confirm and viewable (disk stored per photo). |
+| **Tests** | `.env.testing` APP_KEY was invalid; suite 167/172 → 200/200. Tests run on Postgres (AGENTS.md corrected). |
 
 ## 📋 Phase A Refactor Log (branch `refactor_phase_a`)
 
@@ -46,9 +56,9 @@ Running log:
 
 | Status | Count | Percentage | Definition |
 | :--- | :---: | :---: | :--- |
-| 🟢 **`done`** | **17** | **43.6%** | End-to-end implemented (backend API, mobile UI / Filament admin, unit/feature tests passing). |
-| 🟡 **`done_partial`** | **10** | **25.6%** | Backend or Mobile foundation exists; full feature parity, UI screens, or integrations pending. |
-| 🔴 **`todo`** | **12** | **30.8%** | Spec defined; implementation not yet started or screen placeholder only. |
+| 🟢 **`done`** | **19** | **48.7%** | End-to-end implemented (backend API, mobile UI / Filament admin, unit/feature tests passing). |
+| 🟡 **`done_partial`** | **9** | **23.1%** | Backend or Mobile foundation exists; full feature parity, UI screens, or integrations pending. |
+| 🔴 **`todo`** | **11** | **28.2%** | Spec defined; implementation not yet started or screen placeholder only. |
 | ⚪ **`blocked`** | **0** | **0.0%** | Hard blocker prevents implementation. |
 
 ---
@@ -60,14 +70,14 @@ Running log:
 | **EPIC-01** | [Core Infrastructure & Authentication](#epic-01-core-infrastructure--authentication) | P0 | 6 | 4 | 1 | 1 |
 | **EPIC-02** | [Driver Onboarding & Verification](#epic-02-driver-onboarding--verification) | P0 | 5 | 5 | 0 | 0 |
 | **EPIC-03** | [Request Creation & Geospatial](#epic-03-request-creation--geospatial) | P0 | 4 | 1 | 2 | 1 |
-| **EPIC-04** | [Reverse Bidding & Negotiation](#epic-04-reverse-bidding--negotiation) | P0 | 3 | 2 | 1 | 0 |
+| **EPIC-04** | [Reverse Bidding & Negotiation](#epic-04-reverse-bidding--negotiation) | P0 | 3 | 1 | 2 | 0 |
 | **EPIC-05** | [Trip Execution, Tracking & Chat](#epic-05-trip-execution-tracking--chat) | P0 | 3 | 1 | 1 | 1 |
 | **EPIC-06** | [Payments, Commission & Ratings](#epic-06-payments-commission--ratings) | P1 | 4 | 2 | 2 | 0 |
 | **EPIC-07** | [Admin Back-Office & Governance](#epic-07-admin-back-office--governance) | P1 | 4 | 1 | 1 | 2 |
-| **EPIC-08** | [Database Foundation & Integrity](#epic-08-database-foundation--integrity) | P0 | 4 | 1 | 2 | 1 |
+| **EPIC-08** | [Database Foundation & Integrity](#epic-08-database-foundation--integrity) | P0 | 4 | 4 | 0 | 0 |
 | **EPIC-09** | [Legal & App Info](#epic-09-legal--app-info) | P2 | 3 | 0 | 0 | 3 |
 | **EPIC-10** | [Localisation & i18n](#epic-10-localisation--i18n) | P2 | 3 | 0 | 0 | 3 |
-| **TOTAL** | | | **39** | **17** | **10** | **12** |
+| **TOTAL** | | | **39** | **19** | **9** | **11** |
 
 ---
 
@@ -295,7 +305,7 @@ Running log:
 **Spec Folder:** [dev/epic-04-reverse-bidding-and-negotiation](file:///home/bagi/Notes/dev/in-haz/dev/epic-04-reverse-bidding-and-negotiation)
 
 #### US-401: Driver Nearby Request Feed & Quick Bidding
-* **State:** 🟢 `done`
+* **State:** 🟡 `done_partial`
 * **Summary:** Drivers view open delivery requests in their area and place counter-bids/offers with quick price adjustment buttons.
 * **Related Files:**
   * Spec: [dev/epic-04-reverse-bidding-and-negotiation/us-401-driver-nearby-request-feed-and-quick-bidding/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-04-reverse-bidding-and-negotiation/us-401-driver-nearby-request-feed-and-quick-bidding/README.md)
@@ -308,7 +318,7 @@ Running log:
 * **Phase A W1:** Marketplace feed + detail screens swept to semantic classes; STATUS maps → class maps on request detail. No feature change.
 * **Phase A W6:** `marketplace/index.tsx` now drives the shared `useBrowseRequests` hook (canonical keys) and `marketplace/[id].tsx` resolves via `requestsApi.getForDriver(id)` under `queryKeys.requests.detailForDriver(id)` — the old page-1 `.find()` hack is gone from the screen (real-mode fallback documented in the module until B2). Feed mock seam (`subscribeLiveFeed`) + `nearbyRequests` fakes are ready for the US-401 feed (W9/W10). No API change.
 * **Phase A W9:** Driver home is now map-first (`NearbyRequestLayer` + GPS-on-entry + mock `nearbyRequests` baseline) with a floating max-3 live list fed by `useRealtimeRequests` (`subscribeLiveFeed` → TanStack cache: `new_request` merges, `request_claimed`/`request_cancelled` drop + invalidate detail). Map marker and list taps open `/driver/marketplace/{id}`; the counter-offer form is gated to approved drivers (unapproved sees a "Vérification en cours" card) and offer success invalidates browse/browseWithGeo/nearby/detail/offers. "Unavailable while viewing" lands as the "Demande indisponible" state via the claimed/cancelled invalidation. Direct acceptance remains a Phase B backend ticket. No API change.
-* **Problems / Notes:** None.
+* **Problems / Notes:** 2026-12-02: `GET /requests/nearby` shipped (radius, vehicle type, distance ordering) and wired into the mobile driver home; min bid 20 MAD enforced. Remaining: realtime offer broadcast on `private-request.{id}` via Reverb (§4.3) — broadcasting is not configured in the backend yet.
 
 #### US-402: Client Realtime Offer Stream & Acceptance / Locking
 * **State:** 🟢 `done`
@@ -395,8 +405,8 @@ Running log:
 * **Related Files:**
   * Spec: [dev/epic-06-payments-commission-and-ratings/us-602-platform-commission-ledger-and-driver-balance/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-06-payments-commission-and-ratings/us-602-platform-commission-ledger-and-driver-balance/README.md)
   * Backend Model: [backend/app/Models/DriverProfile.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Models/DriverProfile.php) (`wallet_balance` field)
-* **Details & Status:** `wallet_balance` field stored on driver profiles.
-* **Problems / Notes:** Automated commission deduction listener on trip completion and ledger history API endpoint (`GET /api/v1/driver/ledger`) require US-803 database schema completion.
+* **Details & Status:** Ledger backend shipped with US-803 (balance increments on delivery, settlement, gating, dashboard shows the real balance).
+* **Problems / Notes:** Missing: driver-facing ledger history endpoint (`GET /api/v1/driver/ledger`) and mobile screen.
 
 #### US-603: Post-Trip Ratings & Dispute Filing
 * **State:** 🟢 `done`
@@ -478,30 +488,30 @@ Running log:
 * **Problems / Notes:** None.
 
 #### US-802: Missing Domain Tables
-* **State:** 🟡 `done_partial`
+* **State:** 🟢 `done`
 * **Summary:** Create all essential database tables defined in domain technical specifications.
 * **Related Files:**
   * Spec: [dev/epic-08-database-foundation-and-integrity/us-802-missing-domain-tables/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-08-database-foundation-and-integrity/us-802-missing-domain-tables/README.md)
   * Migrations: [backend/database/migrations/](file:///home/bagi/Notes/dev/in-haz/backend/database/migrations/)
-* **Details & Status:** Core entities (`users`, `customer_profiles`, `driver_profiles`, `vehicles`, `driver_documents`, `delivery_requests`, `request_stops`, `request_photos`, `offers`, `trips`, `ratings`, `otps`) are implemented.
-* **Problems / Notes:** Ancillary tables (`commission_ledgers`, `saved_addresses`, `trip_messages`) are pending migration creation.
+* **Details & Status:** Migration `2026_12_02_100000_create_missing_domain_tables` adds `messages`, `payments`, `commission_settlements`, `system_settings`, `complaints`, `audit_logs`, `saved_addresses`, `content_pages`, `faq_items` + models. `AppendOnly` concern guards messages/audit logs. `App\Services\SystemSettings` is the cached settings read path.
+* **Problems / Notes:** API/UI on top of these tables belongs to US-503, US-304, US-603, US-703, EPIC-09.
 
 #### US-803: Commission Ledger Schema
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Migration for double-entry ledger table tracking commission deductions, wallet balances, and payout records.
 * **Related Files:**
   * Spec: [dev/epic-08-database-foundation-and-integrity/us-803-commission-ledger-schema/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-08-database-foundation-and-integrity/us-803-commission-ledger-schema/README.md)
-* **Details & Status:** Spec defines schema fields for `commission_ledgers` (amount, direction, reference_type, balance_after).
-* **Problems / Notes:** Migration file not created yet.
+* **Details & Status:** `trips.commission_rate` (snapshot at accept) / `commission_amount` (at delivery, write-once), `driver_profiles.commission_balance`. `App\Services\CommissionLedger` books commission + COD payment in the DELIVERED transaction and settles (capped, audited). Toggle-online returns 403 above `max_driver_debt`. Filament settle action on driver profile. Tests: `CommissionLedgerTest`.
+* **Problems / Notes:** Legacy `wallet_balance` migrated into `commission_balance` and no longer read; drop it in a later cleanup.
 
 #### US-804: Indexes, Constraints & Performance Tuning
-* **State:** 🟡 `done_partial`
+* **State:** 🟢 `done`
 * **Summary:** Database indexing and performance constraints for high-throughput geospatial and request status queries.
 * **Related Files:**
   * Spec: [dev/epic-08-database-foundation-and-integrity/us-804-indexes-constraints-performance/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-08-database-foundation-and-integrity/us-804-indexes-constraints-performance/README.md)
   * Migrations: [backend/database/migrations/](file:///home/bagi/Notes/dev/in-haz/backend/database/migrations/)
-* **Details & Status:** Primary keys, foreign keys, and unique indexes exist on core tables.
-* **Problems / Notes:** Spatial composite indexes on (`latitude`, `longitude`) and request feed status filtering columns need explicit optimization migration.
+* **Details & Status:** Migration `2026_12_02_120000_add_performance_indexes_and_constraints` (geo, status/created_at, offers(request,status), vehicles.registration_number UNIQUE) + trips/driver_profiles uniques. Demo-ready idempotent `DatabaseSeeder`. Tests: `SeederAndIndexesTest`.
+* **Problems / Notes:** Coordinates live on `request_stops` (not `delivery_requests.origin_*` as in spec 02), so the feed index is on `request_stops(type, latitude, longitude)`.
 
 ---
 
