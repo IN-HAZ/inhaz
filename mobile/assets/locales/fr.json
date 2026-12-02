@@ -1,0 +1,50 @@
+{
+  "common": {
+    "back": "Retour",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "loading": "Chargement…",
+    "error": "Une erreur est survenue",
+    "currency": "{{amount}} MAD",
+    "min_price": "Le tarif minimum est de {{amount}} MAD"
+  },
+  "tabs": {
+    "home": "Accueil",
+    "requests": "Demandes",
+    "trips": "Trajets",
+    "profile": "Profil",
+    "marketplace": "Marché"
+  },
+  "menu": {
+    "language": "Langue",
+    "help": "Aide & FAQ",
+    "privacy": "Politique de confidentialité",
+    "terms": "Conditions d'utilisation",
+    "about": "À propos d'inHaz",
+    "logout": "Déconnexion"
+  },
+  "language": {
+    "title": "Langue",
+    "subtitle": "Choisissez la langue de l'application.",
+    "restart": "L'application va redémarrer pour appliquer la mise en page de droite à gauche.",
+    "fr": "Français",
+    "ar": "العربية",
+    "en": "English"
+  },
+  "documents": {
+    "CIN": "CIN",
+    "REGISTRATION": "Carte Grise",
+    "INSURANCE": "Assurance",
+    "DRIVING_LICENSE": "Permis Professionnel"
+  },
+  "chat": {
+    "title": "Discussion",
+    "placeholder": "Votre message…",
+    "empty": "Aucun message pour le moment.",
+    "read": "Lu"
+  },
+  "dispute": {
+    "title": "Signaler un problème",
+    "send": "Envoyer le signalement"
+  }
+}

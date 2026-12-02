@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Tabs } from 'expo-router';
 import { Home, Package, User } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import RoleGuard from '@/components/auth/RoleGuard';
  * prefix. Detail screens are pushed, not tabs.
  */
 export default function ClientLayout() {
+  const { t } = useTranslation();
   // Edge-to-edge (Android 15+): the tab bar must extend over the system
   // navigation-bar inset, or the system bar overlaps the app's nav bar.
   const insets = useSafeAreaInsets();
@@ -38,21 +40,21 @@ export default function ClientLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Accueil',
+            title: t('tabs.home'),
             tabBarIcon: ({ color }) => <Home size={22} color={color} />,
           }}
         />
         <Tabs.Screen
           name="requests/index"
           options={{
-            title: 'Demandes',
+            title: t('tabs.requests'),
             tabBarIcon: ({ color }) => <Package size={22} color={color} />,
           }}
         />
         <Tabs.Screen
           name="profile"
           options={{
-            title: 'Profil',
+            title: t('tabs.profile'),
             tabBarIcon: ({ color }) => <User size={22} color={color} />,
           }}
         />
