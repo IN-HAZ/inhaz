@@ -24,7 +24,7 @@ class PlatformSettings extends Page
 
     protected string $view = 'filament.pages.platform-settings';
 
-    public const VEHICLES = ['triporteur' => 'Triporteur', 'van' => 'Fourgonnette', 'truck' => 'Camion'];
+    public const VEHICLES = ['moto' => 'Moto', 'triporteur' => 'Triporteur', 'fourgonnette' => 'Fourgonnette', 'camion' => 'Camion'];
 
     public ?array $data = [];
 
@@ -35,7 +35,8 @@ class PlatformSettings extends Page
             'commission_rate' => $s->float(SystemSettings::COMMISSION_RATE),
             'max_driver_debt' => $s->float(SystemSettings::MAX_DRIVER_DEBT),
             'min_price' => $s->float(SystemSettings::MIN_PRICE),
-            'pricing_grid' => $s->get(SystemSettings::PRICING_GRID, []),
+            // Defaults fill vehicles missing from an older stored grid.
+            'pricing_grid' => array_merge(SystemSettings::defaults()[SystemSettings::PRICING_GRID], $s->get(SystemSettings::PRICING_GRID, [])),
         ]);
     }
 

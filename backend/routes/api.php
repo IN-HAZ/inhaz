@@ -77,6 +77,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/{deliveryRequest}/offers', [OfferController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/{deliveryRequest}/offers', [OfferController::class, 'index']);
         Route::get('/{deliveryRequest}/my-offer', [OfferController::class, 'mine']);
+        Route::get('/{deliveryRequest}/price-estimate', [DeliveryRequestController::class, 'priceEstimate']);
     });
 
     Route::post('/offers/{offer}/accept', [OfferController::class, 'accept'])->middleware(['auth:sanctum', 'active']);
