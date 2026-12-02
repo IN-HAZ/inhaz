@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'status',
     'agreed_price',
     'final_price',
+    'commission_rate',
     'assigned_at',
     'picked_up_at',
     'delivered_at',
@@ -28,6 +29,18 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Trip extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        // US-803 §2.1: commission snapshot columns are write-once.
+        static::updating(function (Trip $trip) {
+            foreach (['commission_rate', 'commission_amount'] as $column) {
+                if ($trip->isDirty($column) && $trip->getOriginal($column) !== null) {
+                    throw new \LogicException("trips.{$column} is immutable once set.");
+                }
+            }
+        });
+    }
 
     public function scopeForDriver(Builder $query, User $user): void
     {
@@ -49,6 +62,8 @@ class Trip extends Model
         return [
             'agreed_price' => 'decimal:2',
             'final_price' => 'decimal:2',
+            'commission_rate' => 'decimal:2',
+            'commission_amount' => 'decimal:2',
             'assigned_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',

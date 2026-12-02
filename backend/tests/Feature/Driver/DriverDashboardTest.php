@@ -119,12 +119,13 @@ class DriverDashboardTest extends TestCase
             'user_id' => $driverUser->id,
             'status' => DriverProfileStatus::Approved,
             'is_online' => false,
-            'wallet_balance' => -250.00, // Negative balance exceeding 200 MAD limit
+            'commission_balance' => 205.00, // exceeds the 200 MAD limit
         ]);
 
         $response = $this->actingAs($driverUser)->postJson('/api/v1/driver/toggle-online');
 
-        $response->assertStatus(422);
+        $response->assertStatus(403)
+            ->assertJsonPath('message', 'Commission balance threshold reached (200 MAD). Please settle your platform fees to continue receiving requests.');
     }
 
     public function test_driver_can_update_gps_location(): void

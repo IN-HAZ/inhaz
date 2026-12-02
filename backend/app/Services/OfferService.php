@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class OfferService
 {
+    public function __construct(private CommissionLedger $ledger) {}
+
     /**
      * Accept an offer and create the trip.
      *
@@ -50,6 +52,8 @@ class OfferService
                 'client_user_id' => $client->id,
                 'status' => TripStatus::Assigned,
                 'agreed_price' => $offer->price,
+                // Spec 07 §2.1: snapshot so later rate changes never rewrite history.
+                'commission_rate' => $this->ledger->currentRate(),
                 'assigned_at' => now(),
             ]);
         });

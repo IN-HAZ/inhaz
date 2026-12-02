@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class TripService
 {
+    public function __construct(private CommissionLedger $ledger) {}
+
     public function transition(Trip $trip, TripStatus $newStatus): Trip
     {
         return DB::transaction(function () use ($trip, $newStatus) {
@@ -25,6 +27,8 @@ class TripService
 
             if ($newStatus === TripStatus::Delivered) {
                 $trip->deliveryRequest->update(['status' => DeliveryRequestStatus::Completed]);
+                // Same transaction: commission + COD payment are booked atomically.
+                $this->ledger->recordDelivery($trip);
             }
 
             return $trip->fresh();

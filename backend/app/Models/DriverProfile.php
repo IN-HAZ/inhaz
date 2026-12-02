@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DriverProfileStatus;
+use App\Services\CommissionLedger;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'current_latitude',
     'current_longitude',
     'wallet_balance',
+    'commission_balance',
 ])]
 class DriverProfile extends Model
 {
@@ -48,6 +50,7 @@ class DriverProfile extends Model
             'current_latitude' => 'float',
             'current_longitude' => 'float',
             'wallet_balance' => 'float',
+            'commission_balance' => 'decimal:2',
         ];
     }
 
@@ -91,19 +94,8 @@ class DriverProfile extends Model
         return (bool) $this->is_online;
     }
 
-    public function canGoOnline(?float $maxDebtThreshold = null): bool
+    public function canGoOnline(): bool
     {
-        if (! $this->isApproved()) {
-            return false;
-        }
-
-        $threshold = $maxDebtThreshold ?? (float) config('inhaz.max_commission_debt_mad', 200.00);
-
-        // If wallet_balance is negative (representing debt owed to platform), check threshold
-        if ($this->wallet_balance < 0 && abs($this->wallet_balance) > $threshold) {
-            return false;
-        }
-
-        return true;
+        return $this->isApproved() && ! app(CommissionLedger::class)->isOverDebtLimit($this);
     }
 }

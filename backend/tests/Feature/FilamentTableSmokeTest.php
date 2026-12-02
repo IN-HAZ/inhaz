@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Filament\Resources\DriverDocumentResource\Pages\ListDriverDocuments;
 use App\Filament\Resources\DriverDocumentResource\Pages\ViewDriverDocument;
 use App\Filament\Resources\DriverProfileResource\Pages\ListDriverProfiles;
+use App\Filament\Resources\DriverProfileResource\Pages\ViewDriverProfile;
 use App\Models\DriverDocument;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,5 +61,19 @@ class FilamentTableSmokeTest extends TestCase
         Livewire::actingAs($this->admin())
             ->test(ListDriverProfiles::class)
             ->assertOk();
+    }
+
+    public function test_admin_can_settle_driver_commission_from_profile_page(): void
+    {
+        $profile = $this->document()->driverProfile;
+        $profile->update(['commission_balance' => 120]);
+
+        Livewire::actingAs($this->admin())
+            ->test(ViewDriverProfile::class, ['record' => $profile->getKey()])
+            ->assertOk()
+            ->callAction('settleCommission', ['amount' => 100, 'reference_number' => 'VIR-42'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('20.00', $profile->fresh()->commission_balance);
     }
 }
