@@ -40,7 +40,7 @@ class OfferController extends Controller
     {
         $this->authorize('viewAny', [Offer::class, $deliveryRequest]);
 
-        $offers = $deliveryRequest->offers()->with('driver')->latest()->get();
+        $offers = $deliveryRequest->offers()->with(['driver', 'rounds'])->latest()->get();
 
         return response()->json(['offers' => OfferResource::collection($offers)]);
     }
@@ -61,6 +61,32 @@ class OfferController extends Controller
             'trip' => new TripResource($trip),
             'trip_id' => $trip->id,
         ]);
+    }
+
+    /** US-403 — counter-offer by whoever's turn it is. */
+    public function counter(Request $request, Offer $offer): JsonResponse
+    {
+        $this->authorize('counter', $offer);
+        $validated = $request->validate([
+            'price' => ['required', 'numeric', 'min:1'],
+            'message' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $offer = $this->offerService->counter($offer, $request->user(), (float) $validated['price'], $validated['message'] ?? null);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Contre-offre envoyée', 'offer' => new OfferResource($offer)]);
+    }
+
+    /** Driver's own offer on a request, with negotiation history (US-403). */
+    public function mine(Request $request, DeliveryRequest $deliveryRequest): JsonResponse
+    {
+        $offer = $deliveryRequest->offers()->where('user_id', $request->user()->id)->with(['rounds', 'driver'])->first();
+
+        return response()->json(['offer' => $offer ? new OfferResource($offer) : null]);
     }
 
     public function reject(RejectOfferRequest $request, Offer $offer): JsonResponse

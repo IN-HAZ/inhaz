@@ -24,9 +24,20 @@ class OfferPolicy
             && $user->driverProfile->isApproved();
     }
 
+    /** Request owner, or the bidding driver accepting a client counter-offer (US-403). */
     public function accept(User $user, Offer $offer): bool
     {
-        return $user->id === $offer->deliveryRequest->user_id;
+        return $user->id === $offer->deliveryRequest->user_id || $user->id === $offer->user_id;
+    }
+
+    public function counter(User $user, Offer $offer): bool
+    {
+        return $user->id === $offer->deliveryRequest->user_id || $user->id === $offer->user_id;
+    }
+
+    public function view(User $user, Offer $offer): bool
+    {
+        return $user->id === $offer->deliveryRequest->user_id || $user->id === $offer->user_id;
     }
 
     public function reject(User $user, Offer $offer): bool

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeliveryRequestController;
 use App\Http\Controllers\Api\V1\DriverController;
+use App\Http\Controllers\Api\V1\DriverPublicProfileController;
 use App\Http\Controllers\Api\V1\DriverVerificationController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NearbyDriverController;
@@ -74,9 +75,11 @@ Route::prefix('v1')->group(function () {
         // Spec 01 §4.3: bidding endpoints are throttled against scripted bidding.
         Route::post('/{deliveryRequest}/offers', [OfferController::class, 'store'])->middleware('throttle:20,1');
         Route::get('/{deliveryRequest}/offers', [OfferController::class, 'index']);
+        Route::get('/{deliveryRequest}/my-offer', [OfferController::class, 'mine']);
     });
 
     Route::post('/offers/{offer}/accept', [OfferController::class, 'accept'])->middleware(['auth:sanctum', 'active']);
+    Route::post('/offers/{offer}/counter', [OfferController::class, 'counter'])->middleware(['auth:sanctum', 'active', 'throttle:20,1']);
     Route::post('/offers/{offer}/reject', [OfferController::class, 'reject'])->middleware(['auth:sanctum', 'active']);
     Route::post('/offers/{offer}/withdraw', [OfferController::class, 'withdraw'])->middleware(['auth:sanctum', 'active']);
 
@@ -96,6 +99,7 @@ Route::prefix('v1')->group(function () {
 
         // Client home map: online drivers around a point.
         Route::get('/drivers/nearby', NearbyDriverController::class);
+        Route::get('/drivers/{user}/profile', DriverPublicProfileController::class);
     });
 
     Route::get('/request-photos/{photo}/view', [RequestPhotoController::class, 'show'])
