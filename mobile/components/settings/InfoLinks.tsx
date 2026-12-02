@@ -1,13 +1,14 @@
 import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, FileText, Globe, HelpCircle, Info, Shield } from "lucide-react-native";
+import { MapPin, ChevronRight, FileText, Globe, HelpCircle, Info, Shield } from "lucide-react-native";
 
 /** Shared "Plus" section for both profile screens (EPIC-09 / EPIC-10). */
 export function InfoLinks() {
   const router = useRouter();
   const { t } = useTranslation();
   const rows = [
+    { label: t("menu.addresses"), icon: MapPin, href: "/addresses" },
     { label: t("menu.language"), icon: Globe, href: "/settings/language" },
     { label: t("menu.help"), icon: HelpCircle, href: "/help" },
     { label: t("menu.privacy"), icon: Shield, href: "/legal/privacy" },

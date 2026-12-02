@@ -282,22 +282,22 @@ Running log:
 * **Problems / Notes:** Live Google Places Autocomplete dropdown and interactive map pin placement component require Google Maps JavaScript/Native API Key integration.
 
 #### US-303: Recommended Price Calculator
-* **State:** 🟡 `done_partial`
+* **State:** 🟢 `done`
 * **Summary:** Calculate recommended price in MAD based on distance, cargo weight, and vehicle category.
 * **Related Files:**
   * Spec: [dev/epic-03-request-creation-and-geospatial/us-303-recommended-price-calculator/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-03-request-creation-and-geospatial/us-303-recommended-price-calculator/README.md)
   * Backend Service: [backend/app/Services/DeliveryRequestService.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Services/DeliveryRequestService.php)
   * Mobile Form: [mobile/components/requests/RequestWizard.tsx](file:///home/bagi/Notes/dev/in-haz/mobile/components/requests/RequestWizard.tsx) (previously `mobile/app/requests/create.tsx`, deleted in Phase A W8)
-* **Details & Status:** Form auto-fills initial recommended price during creation based on client-side calculation rules.
-* **Problems / Notes:** Price calculator needs dynamic synchronization with the back-office pricing grid configured via Filament (US-704).
+* **Details & Status:** `PriceEstimator` (base + km × tarif from the Filament pricing grid, min-price floor, ±8 % range rounded to 10 MAD) behind `GET /requests/{id}/price-estimate`; wizard step 4 shows "Prix suggéré : X - Y MAD" and pre-fills it.
+* **Problems / Notes:** Distance = stops path × 1.3 road factor until a routing API (US-302) is wired.
 
 #### US-304: Address Book / Saved Locations
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Save and re-use frequent pickup/dropoff locations (Home, Warehouse, Store).
 * **Related Files:**
   * Spec: [dev/epic-03-request-creation-and-geospatial/us-304-address-book/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-03-request-creation-and-geospatial/us-304-address-book/README.md)
-* **Details & Status:** Spec defines database model for saved locations per customer profile.
-* **Problems / Notes:** Database migration for `saved_addresses` table and mobile quick-select address dropdown are pending creation.
+* **Details & Status:** `/addresses` CRUD (owner-scoped, max 20); mobile `app/addresses.tsx`; the wizard proposes saved addresses when a stop field is empty.
+* **Problems / Notes:** —
 
 ---
 
@@ -329,20 +329,20 @@ Running log:
   * Backend Service: [backend/app/Services/OfferService.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Services/OfferService.php)
   * Backend Test: [backend/tests/Feature/OfferE2ETest.php](file:///home/bagi/Notes/dev/in-haz/backend/tests/Feature/OfferE2ETest.php)
   * Mobile Screens: [mobile/app/requests/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/requests/[id].tsx), [mobile/app/requests/offers/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/requests/offers/[id].tsx)
-* **Details & Status:** Full offer list rendering with driver ratings and bid amounts. Acceptance action atomically transitions request status, generates `Trip`, and rejects competitor bids.
+* **Details & Status:** Offers stream over Reverb `private-request.{id}` (`offer.changed`); acceptance locks request + offer rows.
 * **Phase A W1:** Request detail + offers screens swept to semantic classes; STATUS maps → class maps. No feature change.
-* **Problems / Notes:** Real-time updates rely on polling refetch rather than WebSockets/Pusher.
+* **Problems / Notes:** —
 
 #### US-403: Counter-Offer Negotiation Flow
-* **State:** 🟡 `done_partial`
+* **State:** 🟢 `done`
 * **Summary:** Multi-round negotiation allowing clients and drivers to propose counter-offer amounts before final acceptance.
 * **Related Files:**
   * Spec: [dev/epic-04-reverse-bidding-and-negotiation/us-403-counter-offer-negotiation-flow/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-04-reverse-bidding-and-negotiation/us-403-counter-offer-negotiation-flow/README.md)
   * Backend Controller: [backend/app/Http/Controllers/Api/V1/OfferController.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Http/Controllers/Api/V1/OfferController.php) (`counter` action)
   * Mobile Screen: [mobile/app/requests/offers/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/requests/offers/[id].tsx)
-* **Details & Status:** Basic driver offer submission and client decision actions are implemented.
+* **Details & Status:** `offer_rounds` history + `offers.awaiting` turn tracking; `POST /offers/{id}/counter`, driver may accept a client counter, `GET /requests/{id}/my-offer`, `GET /drivers/{id}/profile`; mobile negotiation bubbles, counter input (< 20 MAD check), driver profile modal.
 * **Phase A W1:** Offers screen swept to semantic classes. No feature change.
-* **Problems / Notes:** Multi-turn client counter-proposal input controls (client offering intermediate price back to driver) need UI enhancement.
+* **Problems / Notes:** Vehicle photos in the modal depend on `vehicles.photos` being populated.
 
 ---
 
@@ -359,28 +359,28 @@ Running log:
   * Backend Request: [backend/app/Http/Requests/Api/V1/TransitionTripRequest.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Http/Requests/Api/V1/TransitionTripRequest.php)
   * Backend Tests: [backend/tests/Feature/TripApiTest.php](file:///home/bagi/Notes/dev/in-haz/backend/tests/Feature/TripApiTest.php), [backend/tests/Feature/TripE2ETest.php](file:///home/bagi/Notes/dev/in-haz/backend/tests/Feature/TripE2ETest.php)
   * Mobile Screen: [mobile/app/trips/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/trips/[id].tsx)
-* **Details & Status:** Robust state machine with transition validation rules, status timestamp records, and step-wise mobile UI stepper for driver and client.
+* **Details & Status:** Status pushed via `private-trip.{id}` (`trip.status`); polling reduced to a 30 s fallback.
 * **Phase A W1:** Trip detail screen swept to semantic classes; STATUS maps → class maps (rating stars → `bg-yellow-400`/`bg-gray-100`). No feature change.
-* **Problems / Notes:** None.
+* **Problems / Notes:** —
 
 #### US-502: Realtime Driver GPS Tracking / Map
-* **State:** 🟡 `done_partial`
+* **State:** 🟢 `done`
 * **Summary:** Live map showing driver GPS location updates during active delivery trips.
 * **Related Files:**
   * Spec: [dev/epic-05-trip-execution-tracking-and-chat/us-502-realtime-driver-gps-tracking-map/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-05-trip-execution-tracking-and-chat/us-502-realtime-driver-gps-tracking-map/README.md)
   * Mobile Screen: [mobile/app/trips/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/trips/[id].tsx)
-* **Details & Status:** Trip details screen renders static route map container with pickup and dropoff markers.
+* **Details & Status:** Driver streams foreground GPS every ~5 s during an active trip; client trip screen shows map with pickup/destination + live driver marker (`driver.location`).
 * **Phase A W1:** All map components (`BaseMap`, variants, layers, RecenterButton) swept to `flex-1`/classes; runtime geometry (height, position, transform) kept inline on the whitelisted carve-out. No feature change.
-* **Problems / Notes:** Live background driver GPS location broadcasting via WebSockets/Reverb/Pusher and moving driver marker animation are pending integration.
+* **Problems / Notes:** Background location (app in background) not implemented.
 
 #### US-503: In-App Trip Chat & Media
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Real-time text chat between client and driver with photo attachment for proof of delivery.
 * **Related Files:**
   * Spec: [dev/epic-05-trip-execution-tracking-and-chat/us-503-in-app-trip-chat-and-media/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-05-trip-execution-tracking-and-chat/us-503-in-app-trip-chat-and-media/README.md)
   * Mobile Screen: [mobile/app/trips/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/trips/[id].tsx)
-* **Details & Status:** Phone call launcher (`Linking.openURL('tel:...')`) is integrated in trip view.
-* **Problems / Notes:** In-app chat modal/screen, database messages table, and photo attachment upload inside chat are not implemented yet.
+* **Details & Status:** `GET/POST /trips/{id}/messages` (text + photo on private disk, read receipts, `message.sent` broadcast); mobile `app/trips/[id]/chat.tsx` with haptics.
+* **Problems / Notes:** —
 
 ---
 
@@ -395,18 +395,18 @@ Running log:
   * Backend Controller: [backend/app/Http/Controllers/Api/V1/TripController.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Http/Controllers/Api/V1/TripController.php)
   * Backend Model: [backend/app/Models/Trip.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Models/Trip.php)
   * Mobile Screen: [mobile/app/trips/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/trips/[id].tsx)
-* **Details & Status:** Driver confirms cash collection during final milestone transition. Fare breakdown digital receipt rendered on screen.
+* **Details & Status:** DELIVERED requires `cash_collected` = agreed price; `GET /trips/{id}/receipt` (HMAC-signed JSON, fr/ar/en) + 24 h signed printable HTML receipt; mobile cash confirmation + receipt screen.
 * **Phase A W1:** Trip detail screen swept to semantic classes. No feature change.
-* **Problems / Notes:** None.
+* **Problems / Notes:** PDF is print-to-PDF from the HTML receipt (no server-side PDF lib).
 
 #### US-602: Platform Commission Ledger & Driver Balance
-* **State:** 🟡 `done_partial`
+* **State:** 🟢 `done`
 * **Summary:** Deduct platform commission from driver balance on trip completion and maintain double-entry transaction history.
 * **Related Files:**
   * Spec: [dev/epic-06-payments-commission-and-ratings/us-602-platform-commission-ledger-and-driver-balance/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-06-payments-commission-and-ratings/us-602-platform-commission-ledger-and-driver-balance/README.md)
   * Backend Model: [backend/app/Models/DriverProfile.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Models/DriverProfile.php) (`wallet_balance` field)
-* **Details & Status:** Ledger backend shipped with US-803 (balance increments on delivery, settlement, gating, dashboard shows the real balance).
-* **Problems / Notes:** Missing: driver-facing ledger history endpoint (`GET /api/v1/driver/ledger`) and mobile screen.
+* **Details & Status:** `GET /driver/ledger` (balance vs cap, rate, gross, commission/settlement timeline); mobile `app/(driver)/ledger.tsx` from the dashboard card.
+* **Problems / Notes:** —
 
 #### US-603: Post-Trip Ratings & Dispute Filing
 * **State:** 🟢 `done`
@@ -418,9 +418,9 @@ Running log:
   * Backend Model: [backend/app/Models/Rating.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Models/Rating.php)
   * Backend Test: [backend/tests/Feature/TripApiTest.php](file:///home/bagi/Notes/dev/in-haz/backend/tests/Feature/TripApiTest.php)
   * Mobile Screen: [mobile/app/trips/[id].tsx](file:///home/bagi/Notes/dev/in-haz/mobile/app/trips/[id].tsx)
-* **Details & Status:** Backend endpoint (`POST /api/v1/trips/{id}/rate`) validates score (1-5), ensures reviewer participated in trip, and prevents duplicate ratings. Integrated into mobile trip screen.
+* **Details & Status:** `POST /trips/{id}/dispute` (category, description, ≤5 photos on private disk, one open dispute per user/trip, admin DB notification), `GET /complaints`; mobile `app/trips/[id]/dispute.tsx`.
 * **Phase A W1:** Trip detail rating UI swept to semantic classes. No feature change.
-* **Problems / Notes:** None.
+* **Problems / Notes:** —
 
 #### US-604: Payment Method Selection
 * **State:** 🟡 `done_partial`
@@ -444,8 +444,8 @@ Running log:
   * Spec: [dev/epic-07-admin-back-office-and-governance/us-701-admin-2fa-login/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-07-admin-back-office-and-governance/us-701-admin-2fa-login/README.md)
   * Backend Middleware: [backend/app/Http/Middleware/EnsureUserIsAdmin.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Http/Middleware/EnsureUserIsAdmin.php)
   * Backend Provider: [backend/app/Providers/Filament/AdminPanelProvider.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Providers/Filament/AdminPanelProvider.php)
-* **Details & Status:** Admin role protection middleware and Filament authentication guard are enforced for `/admin`.
-* **Problems / Notes:** Mandatory 2FA TOTP/SMS challenge step during admin login is pending integration.
+* **Details & Status:** Filament app (TOTP) MFA required for all admins, recovery codes, secrets encrypted at rest.
+* **Problems / Notes:** SMS fallback and 3-failure/15-min lockout not implemented.
 
 #### US-702: Filament User & Driver Management
 * **State:** 🟢 `done`
@@ -454,24 +454,24 @@ Running log:
   * Spec: [dev/epic-07-admin-back-office-and-governance/us-702-filament-user-and-driver-management/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-07-admin-back-office-and-governance/us-702-filament-user-and-driver-management/README.md)
   * Filament Resources: [backend/app/Filament/Resources/DriverProfileResource.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Filament/Resources/DriverProfileResource.php), [backend/app/Filament/Resources/DriverDocumentResource.php](file:///home/bagi/Notes/dev/in-haz/backend/app/Filament/Resources/DriverDocumentResource.php)
   * Backend Test: [backend/tests/Feature/Driver/DriverVerificationAdminTest.php](file:///home/bagi/Notes/dev/in-haz/backend/tests/Feature/Driver/DriverVerificationAdminTest.php)
-* **Details & Status:** Full Filament resource tables for filtering, searching, document reviewing, approving, and suspending drivers.
-* **Problems / Notes:** None.
+* **Details & Status:** Filament `UserResource`: search/filters, block (reason, tokens revoked, forced offline, audit) / unblock; verify-otp refuses blocked accounts.
+* **Problems / Notes:** —
 
 #### US-703: Filament Complaint & Dispute Resolution
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Back-office ticket queue for managing client/driver disputes, complaints, and trip refund requests.
 * **Related Files:**
   * Spec: [dev/epic-07-admin-back-office-and-governance/us-703-filament-complaint-and-dispute-resolution/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-07-admin-back-office-and-governance/us-703-filament-complaint-and-dispute-resolution/README.md)
-* **Details & Status:** Spec defines dispute resource workflows for admin staff.
-* **Problems / Notes:** Filament `DisputeResource` and complaints database table are not created yet.
+* **Details & Status:** Filament `ComplaintResource`: queue + badge, filters, photos, Prendre en charge / Résoudre / Classer with notes and audit log.
+* **Problems / Notes:** —
 
 #### US-704: Filament System Settings & Pricing Grid
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Admin interface to configure platform commission percentage and vehicle pricing grids.
 * **Related Files:**
   * Spec: [dev/epic-07-admin-back-office-and-governance/us-704-filament-system-settings-and-pricing-grid/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-07-admin-back-office-and-governance/us-704-filament-system-settings-and-pricing-grid/README.md)
-* **Details & Status:** Spec defines system setting keys for commission rate (e.g. 10%) and base price per km per vehicle type.
-* **Problems / Notes:** Settings page in Filament panel is pending implementation.
+* **Details & Status:** Filament 'Paramètres' page (commission rate, max debt, min price, pricing grid via `SystemSettings`), `ContentPageResource`, `FaqItemResource`.
+* **Problems / Notes:** —
 
 ---
 
@@ -519,28 +519,28 @@ Running log:
 **Spec Folder:** [dev/epic-09-legal-and-app-info](file:///home/bagi/Notes/dev/in-haz/dev/epic-09-legal-and-app-info)
 
 #### US-901: Privacy Policy Screen
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Static mobile screen displaying privacy policy, data usage disclosures, and legal terms.
 * **Related Files:**
   * Spec: [dev/epic-09-legal-and-app-info/us-901-privacy-policy-screen/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-09-legal-and-app-info/us-901-privacy-policy-screen/README.md)
-* **Details & Status:** Legal content specification for data collection disclosures.
-* **Problems / Notes:** Screen missing in Expo mobile app router (`mobile/app/legal/privacy.tsx`).
+* **Details & Status:** `GET /content/privacy|terms` (locale, rtl flag, cached until admin edit); mobile `app/legal/[slug].tsx` with bundled offline fallback.
+* **Problems / Notes:** —
 
 #### US-902: About inHAZ Screen
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Static mobile screen displaying platform version, company information, and mission details.
 * **Related Files:**
   * Spec: [dev/epic-09-legal-and-app-info/us-902-about-inhaz-screen/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-09-legal-and-app-info/us-902-about-inhaz-screen/README.md)
-* **Details & Status:** App branding and version info specification.
-* **Problems / Notes:** Screen missing in Expo mobile app router (`mobile/app/legal/about.tsx`).
+* **Details & Status:** `GET /content/about` + `app/legal/about`.
+* **Problems / Notes:** —
 
 #### US-903: Help Centre Screen
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Mobile help center featuring searchable FAQ list and customer support contact shortcuts.
 * **Related Files:**
   * Spec: [dev/epic-09-legal-and-app-info/us-903-help-centre-screen/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-09-legal-and-app-info/us-903-help-centre-screen/README.md)
-* **Details & Status:** Support FAQ specification.
-* **Problems / Notes:** Screen missing in Expo mobile app router (`mobile/app/legal/help.tsx`).
+* **Details & Status:** `GET /faq`; mobile `app/help.tsx` (search, categories, optional WhatsApp support).
+* **Problems / Notes:** —
 
 ---
 
@@ -548,28 +548,28 @@ Running log:
 **Spec Folder:** [dev/epic-10-localisation-and-i18n](file:///home/bagi/Notes/dev/in-haz/dev/epic-10-localisation-and-i18n)
 
 #### US-1001: i18n Setup & Translation Files
-* **State:** 🔴 `todo`
+* **State:** 🟡 `done_partial`
 * **Summary:** Framework setup for multi-language support (French, Arabic/Darija, English) with JSON translation dictionaries.
 * **Related Files:**
   * Spec: [dev/epic-10-localisation-and-i18n/us-1001-i18n-setup-and-translation-files/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-10-localisation-and-i18n/us-1001-i18n-setup-and-translation-files/README.md)
-* **Details & Status:** i18n specification for mobile application.
-* **Problems / Notes:** Mobile UI components currently contain hardcoded English/French string literals without `i18n` translation hooks.
+* **Details & Status:** react-i18next + expo-localization, `assets/locales/{fr,ar,en}.json`, RTL for Arabic.
+* **Problems / Notes:** Most screens still contain French literals — migrate incrementally.
 
 #### US-1002: Language / Region Settings Screen
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** User interface to switch preferred language (French, Arabic, English) with RTL layout adaptation for Arabic.
 * **Related Files:**
   * Spec: [dev/epic-10-localisation-and-i18n/us-1002-language-region-settings-screen/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-10-localisation-and-i18n/us-1002-language-region-settings-screen/README.md)
-* **Details & Status:** Language selector specification.
-* **Problems / Notes:** Language selector component not created yet.
+* **Details & Status:** `app/settings/language.tsx`; choice persisted locally and on the profile (`PUT /me locale`), Accept-Language on API calls.
+* **Problems / Notes:** —
 
 #### US-1003: Backend Locale Support
-* **State:** 🔴 `todo`
+* **State:** 🟢 `done`
 * **Summary:** Backend API middleware to parse `Accept-Language` headers and return localized validation and error responses.
 * **Related Files:**
   * Spec: [dev/epic-10-localisation-and-i18n/us-1003-backend-locale-support/README.md](file:///home/bagi/Notes/dev/in-haz/dev/epic-10-localisation-and-i18n/us-1003-backend-locale-support/README.md)
-* **Details & Status:** Backend localization specification.
-* **Problems / Notes:** Backend API currently returns default English response messages.
+* **Details & Status:** `SetLocale` middleware (Accept-Language → users.locale → fr), `lang/{fr,ar,en}` (validation + messages.php).
+* **Problems / Notes:** —
 
 ---
 

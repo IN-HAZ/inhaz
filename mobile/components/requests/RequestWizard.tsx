@@ -33,6 +33,8 @@ import { Step2Package } from './Step2Package';
 import { Step3Vehicle } from './Step3Vehicle';
 import { Step4Pricing } from './Step4Pricing';
 import type { PriceEstimate } from '@/lib/api/requests';
+import { addressesApi } from '@/lib/api/addresses';
+import { useQuery } from '@tanstack/react-query';
 import { Step5Review } from './Step5Review';
 
 const VEHICLE_OPTIONS: VehicleOption[] = [
@@ -123,6 +125,7 @@ export function RequestWizard({
   const [photos,        setPhotos]        = useState<PhotoItem[]>([]);
   const [vehicleType,   setVehicleType]   = useState('');
   const [priceEstimate, setPriceEstimate] = useState<PriceEstimate | null>(null);
+  const { data: savedAddresses = [] } = useQuery({ queryKey: ['addresses'], queryFn: addressesApi.list, staleTime: 5 * 60 * 1000 });
   const [proposedPrice, setProposedPrice] = useState(20);
   const [isSaving,      setIsSaving]      = useState(false);
   const [isPublishing,  setIsPublishing]  = useState(false);
@@ -229,7 +232,10 @@ export function RequestWizard({
   const handleSelectSearchResult = async (index: number, result: PlaceSearchResult) => {
     search('');
     setActiveSearchIndex(null);
-    const details = await getPlaceDetails(result);
+    // US-304: saved addresses already carry coordinates — no Places lookup.
+    const details = result.placeId.startsWith('saved:') && result.latitude != null && result.longitude != null
+      ? { address: result.secondaryText ?? result.description, latitude: result.latitude, longitude: result.longitude }
+      : await getPlaceDetails(result);
     if (details) {
       setStops((prev) => {
         const u = [...prev];
@@ -552,7 +558,11 @@ export function RequestWizard({
           <Step1Locations
             stops={stops}
             activeSearchIndex={activeSearchIndex}
-            searchResults={searchResults}
+            searchResults={
+              activeSearchIndex != null && !stops[activeSearchIndex]?.address
+                ? savedAddresses.map((a) => ({ placeId: `saved:${a.id}`, description: `${a.label} — ${a.address}`, mainText: a.label, secondaryText: a.address, latitude: a.latitude, longitude: a.longitude }))
+                : searchResults
+            }
             isSearching={isSearching}
             onAddressInputChange={handleAddressInputChange}
             onSelectSearchResult={handleSelectSearchResult}

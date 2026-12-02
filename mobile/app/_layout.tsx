@@ -113,6 +113,7 @@ export default function RootLayout() {
                     <Stack.Screen name="settings/language" />
                     <Stack.Screen name="legal/[slug]" />
                     <Stack.Screen name="help" />
+                    <Stack.Screen name="addresses" />
                 </Stack>
             </ToastProvider>
         </QueryClientProvider>
