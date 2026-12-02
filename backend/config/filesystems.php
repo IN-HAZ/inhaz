@@ -50,6 +50,22 @@ return [
             'report' => false,
         ],
 
+        // Same bucket as `s3`, but signed against the address *clients* can
+        // reach (phone on the LAN / CDN). In dev AWS_ENDPOINT=http://rustfs:9000
+        // only resolves inside Docker, so presigned URLs built with it were
+        // unusable from a device. Used only to sign upload URLs.
+        's3_public' => [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BUCKET'),
+            'endpoint' => env('AWS_PUBLIC_ENDPOINT', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

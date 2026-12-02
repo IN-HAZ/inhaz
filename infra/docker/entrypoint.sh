@@ -10,13 +10,19 @@ mkdir -p \
     storage/framework/cache/data \
     storage/framework/sessions \
     storage/framework/testing \
+    storage/app/private \
     storage/logs \
     bootstrap/cache
 
 # Fix ownership so www-data can write
 chown -R www-data:www-data storage bootstrap/cache
 
-# Run migrations (idempotent — safe on every boot)
-php artisan migrate --force
+# Only the main `php` service migrates; reverb/queue reuse the image and
+# would otherwise race on the migrations table.
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+    php artisan migrate --force
+    # Non-fatal: RustFS may still be starting; re-run with `make storage`.
+    php artisan inhaz:storage:init || true
+fi
 
 exec "$@"

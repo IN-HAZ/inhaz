@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\DeliveryRequestStatus;
 use App\Enums\OfferStatus;
 use App\Enums\TripStatus;
+use App\Events\DriverFeedEvent;
+use App\Events\OfferChanged;
 use App\Models\DeliveryRequest;
 use App\Models\Offer;
 use App\Models\Trip;
@@ -35,6 +37,11 @@ class OfferService
 
             $offer->accept();
 
+            $losingIds = $deliveryRequest->offers()
+                ->where('id', '!=', $offer->id)
+                ->where('status', OfferStatus::Pending)
+                ->pluck('id');
+
             $deliveryRequest->offers()
                 ->where('id', '!=', $offer->id)
                 ->where('status', OfferStatus::Pending)
@@ -44,6 +51,11 @@ class OfferService
                 ]);
 
             $deliveryRequest->update(['status' => DeliveryRequestStatus::Matched]);
+
+            // Losing bidders + the winner learn the outcome; drivers' feeds drop the request.
+            Offer::whereIn('id', $losingIds)->get()->each(fn (Offer $o) => OfferChanged::dispatch($o, 'rejected'));
+            OfferChanged::dispatch($offer->fresh(), 'accepted');
+            DriverFeedEvent::dispatch('request_claimed', 'Demande attribuée', 'Cette demande a été attribuée à un chauffeur.', null, $deliveryRequest->id);
 
             return Trip::create([
                 'delivery_request_id' => $offer->delivery_request_id,
@@ -98,17 +110,21 @@ class OfferService
                     'message' => $message,
                     'rejection_reason' => null,
                 ]);
+                OfferChanged::dispatch($existing, 'created');
 
                 return $existing->fresh();
             }
 
-            return Offer::create([
+            $offer = Offer::create([
                 'delivery_request_id' => $deliveryRequest->id,
                 'user_id' => $user->id,
                 'status' => OfferStatus::Pending,
                 'price' => $price,
                 'message' => $message,
             ]);
+            OfferChanged::dispatch($offer, 'created');
+
+            return $offer;
         });
     }
 
@@ -119,6 +135,7 @@ class OfferService
         }
 
         $offer->reject($reason);
+        OfferChanged::dispatch($offer, 'rejected');
 
         return $offer->fresh();
     }
@@ -130,6 +147,7 @@ class OfferService
         }
 
         $offer->withdraw();
+        OfferChanged::dispatch($offer, 'withdrawn');
 
         return $offer->fresh();
     }

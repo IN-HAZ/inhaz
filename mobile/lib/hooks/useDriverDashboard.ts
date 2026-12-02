@@ -18,7 +18,7 @@ export function useDriverDashboard() {
     },
   });
 
-  const updateLocationMutation = useMutation<void, Error, { latitude: number; longitude: number }>({
+  const updateLocationMutation = useMutation<{ active_trip_id?: number | null }, Error, { latitude: number; longitude: number }>({
     mutationFn: ({ latitude, longitude }) => driverApi.updateLocation(latitude, longitude),
   });
 

@@ -1,3 +1,4 @@
+import { disconnectEcho } from "@/lib/api/echo";
 import { create } from "zustand";
 import { tokenStorage } from "@/lib/storage/secureStore";
 import { setAuthToken, onUnauthenticated } from "@/lib/api/client";
@@ -134,6 +135,7 @@ export const useAuthStore = create<AuthState>((set) => ({
             // Silent fail
         } finally {
             setAuthToken(null);
+            disconnectEcho();
             await tokenStorage.removeToken();
             set({ user: null, isAuthenticated: false });
         }

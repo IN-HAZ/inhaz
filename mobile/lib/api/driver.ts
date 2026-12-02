@@ -60,8 +60,18 @@ export const driverApi = {
     return response.data;
   },
 
-  updateLocation: async (latitude: number, longitude: number): Promise<void> => {
-    await apiClient.post("/driver/location", { latitude, longitude });
+  updateLocation: async (
+    latitude: number,
+    longitude: number,
+    extra?: { heading?: number | null; speed?: number | null }
+  ): Promise<{ active_trip_id?: number | null }> => {
+    const response = await apiClient.post("/driver/location", {
+      latitude,
+      longitude,
+      heading: extra?.heading != null && extra.heading >= 0 ? extra.heading : undefined,
+      speed: extra?.speed != null && extra.speed >= 0 ? extra.speed : undefined,
+    });
+    return response.data;
   },
 
   /** Submit the driver application; returns the created driver_profile. */
@@ -104,7 +114,10 @@ export const driverApi = {
     if (USE_MOCK) {
       return mockNearbyDrivers(region);
     }
-    // Phase B ticket replaces this with the real endpoint call.
-    return [];
+    const params = region
+      ? { latitude: region.latitude, longitude: region.longitude, radius_km: region.radiusKm }
+      : undefined;
+    const response = await apiClient.get<{ drivers: NearbyDriver[] }>("/drivers/nearby", { params });
+    return response.data.drivers;
   },
 };
