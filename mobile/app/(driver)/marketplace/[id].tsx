@@ -8,6 +8,9 @@ import { offersApi, BrowseRequest } from '@/lib/api/offers';
 import { queryKeys } from '@/lib/api/queryKeys';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useRole } from '@/lib/store/auth';
+import { NegotiationThread } from '@/components/offers/NegotiationThread';
+import { CounterOfferInput } from '@/components/offers/CounterOfferInput';
+import { useRealtimeChannel } from '@/lib/hooks/useRealtimeChannel';
 
 export default function RequestDetailScreen() {
   const router = useRouter();
@@ -22,6 +25,31 @@ export default function RequestDetailScreen() {
     queryFn: () => requestsApi.getForDriver(Number(id)),
     enabled: !!id,
   });
+
+  // US-403: the driver's own offer + negotiation thread.
+  const myOfferKey = ['offers', 'mine', Number(id)];
+  const { data: myOffer } = useQuery({
+    queryKey: myOfferKey,
+    queryFn: () => offersApi.myOffer(Number(id)),
+    enabled: !!id && isDriverApproved,
+  });
+  const refreshMine = () => queryClient.invalidateQueries({ queryKey: myOfferKey });
+  useRealtimeChannel(id && isDriverApproved ? `request.${id}` : null, { 'offer.changed': refreshMine });
+
+  const counterMutation = useMutation({
+    mutationFn: (p: number) => offersApi.counterOffer(myOffer!.id, p),
+    onSuccess: refreshMine,
+    onError: (e) => Alert.alert('Erreur', getErrorMessage(e)),
+  });
+  const acceptCounterMutation = useMutation({
+    mutationFn: () => offersApi.acceptOffer(myOffer!.id),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      router.replace(`/trips/${res.trip_id ?? res.trip?.id}`);
+    },
+    onError: (e) => Alert.alert('Erreur', getErrorMessage(e)),
+  });
+  const negotiating = myOffer?.status === 'PENDING';
 
   const offerMutation = useMutation({
     mutationFn: () => offersApi.createOffer(Number(id), Number(price), message || undefined),
@@ -136,7 +164,26 @@ export default function RequestDetailScreen() {
           )}
         </View>
 
-        {isDriverApproved ? (
+        {isDriverApproved && negotiating && myOffer ? (
+          <View className="bg-white rounded-xl p-4 mb-4 border border-gray-200">
+            <Text className="text-gray-900 font-semibold text-sm mb-1">Négociation</Text>
+            <NegotiationThread rounds={myOffer.rounds ?? []} viewer="driver" />
+            {myOffer.awaiting === 'driver' ? (
+              <>
+                <TouchableOpacity
+                  onPress={() => acceptCounterMutation.mutate()}
+                  disabled={acceptCounterMutation.isPending}
+                  className="bg-primary-800 py-4 rounded-xl items-center mt-2"
+                >
+                  <Text className="text-white font-bold text-sm">Accepter l'offre ({Number(myOffer.price).toFixed(0)} MAD)</Text>
+                </TouchableOpacity>
+                <CounterOfferInput isSubmitting={counterMutation.isPending} onSubmit={(p) => counterMutation.mutate(p)} />
+              </>
+            ) : (
+              <Text className="text-amber-600 text-xs mt-2">En attente de la réponse du client…</Text>
+            )}
+          </View>
+        ) : isDriverApproved ? (
           <View className="bg-white rounded-xl p-4 mb-4 border border-gray-200">
             <Text className="text-gray-900 font-semibold text-sm mb-3">Votre offre</Text>
 

@@ -7,11 +7,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'delivery_request_id',
     'user_id',
     'status',
+    'awaiting',
     'price',
     'message',
     'rejection_reason',
@@ -33,6 +35,21 @@ class Offer extends Model
     public function deliveryRequest(): BelongsTo
     {
         return $this->belongsTo(DeliveryRequest::class);
+    }
+
+    public function rounds(): HasMany
+    {
+        return $this->hasMany(OfferRound::class)->orderBy('id');
+    }
+
+    public function isAwaitingClient(): bool
+    {
+        return $this->awaiting === OfferRound::BY_CLIENT;
+    }
+
+    public function isAwaitingDriver(): bool
+    {
+        return $this->awaiting === OfferRound::BY_DRIVER;
     }
 
     public function driver(): BelongsTo

@@ -5,6 +5,10 @@ import { ArrowLeft, User, DollarSign, Check, X } from 'lucide-react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { offersApi, OfferItem } from '@/lib/api/offers';
 import { getErrorMessage } from '@/lib/api/errors';
+import { useState } from 'react';
+import { NegotiationThread } from '@/components/offers/NegotiationThread';
+import { CounterOfferInput } from '@/components/offers/CounterOfferInput';
+import { DriverProfileModal } from '@/components/offers/DriverProfileModal';
 
 const STATUS_CONFIG: Record<string, { label: string; badge: string; text: string }> = {
   PENDING: { label: 'En attente', badge: 'bg-amber-100', text: 'text-amber-600' },
@@ -46,6 +50,14 @@ export default function OffersScreen() {
     },
   });
 
+  const [profileDriverId, setProfileDriverId] = useState<number | null>(null);
+
+  const counterMutation = useMutation({
+    mutationFn: ({ offerId, price }: { offerId: number; price: number }) => offersApi.counterOffer(offerId, price),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['offers', id] }),
+    onError: (err: any) => Alert.alert('Erreur', err?.response?.data?.message ?? 'Contre-offre impossible.'),
+  });
+
   const rejectMutation = useMutation({
     mutationFn: (offerId: number) => offersApi.rejectOffer(offerId),
     onSuccess: () => {
@@ -76,15 +88,15 @@ export default function OffersScreen() {
     return (
       <View className="bg-white mx-6 mb-3 p-4 rounded-2xl border border-gray-100">
         <View className="flex-row items-center justify-between mb-3">
-          <View className="flex-row items-center gap-2">
+          <TouchableOpacity className="flex-row items-center gap-2" onPress={() => item.driver && setProfileDriverId(item.driver.id)}>
             <View className="w-8 h-8 bg-gray-100 rounded-full items-center justify-center">
               <User size={16} color="#6B7280" />
             </View>
             <View>
               <Text className="text-gray-900 text-sm font-semibold">{item.driver?.name || 'Chauffeur'}</Text>
-              <Text className="text-gray-400 text-xs">{item.driver?.phone}</Text>
+              <Text className="text-primary-800 text-xs">Voir le profil</Text>
             </View>
-          </View>
+          </TouchableOpacity>
           <View className={`px-3 py-1 rounded-full ${status.badge}`}>
             <Text className={`text-xs font-semibold ${status.text}`}>{status.label}</Text>
           </View>
@@ -95,15 +107,28 @@ export default function OffersScreen() {
           <Text className="text-primary-800 font-bold text-lg">{Number(item.price).toFixed(0)} MAD</Text>
         </View>
 
-        {item.message && (
-          <Text className="text-gray-500 text-xs mb-3">{item.message}</Text>
+        {item.rounds && item.rounds.length > 1 ? (
+          <NegotiationThread rounds={item.rounds} viewer="client" />
+        ) : (
+          item.message && <Text className="text-gray-500 text-xs mb-3">{item.message}</Text>
+        )}
+
+        {item.status === 'PENDING' && item.awaiting === 'driver' && (
+          <Text className="text-amber-600 text-xs mb-2">En attente de la réponse du chauffeur à votre contre-offre…</Text>
         )}
 
         {item.rejection_reason && (
           <Text className="text-red-500 text-xs mb-3">Motif: {item.rejection_reason}</Text>
         )}
 
-        {item.status === 'PENDING' && (
+        {item.status === 'PENDING' && item.awaiting !== 'driver' && (
+          <CounterOfferInput
+            isSubmitting={counterMutation.isPending}
+            onSubmit={(price) => counterMutation.mutate({ offerId: item.id, price })}
+          />
+        )}
+
+        {item.status === 'PENDING' && item.awaiting !== 'driver' && (
           <View className="flex-row gap-3 mt-2 pt-3 border-t border-gray-50">
             <TouchableOpacity
               onPress={() => handleReject(item)}
@@ -133,6 +158,8 @@ export default function OffersScreen() {
         </TouchableOpacity>
         <Text className="text-lg font-bold text-gray-900">Offres re\u00e7ues</Text>
       </View>
+
+      <DriverProfileModal driverId={profileDriverId} onClose={() => setProfileDriverId(null)} />
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
