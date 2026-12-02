@@ -1,17 +1,19 @@
 import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { ChevronRight, FileText, Globe, HelpCircle, Info, Shield } from "lucide-react-native";
 
 /** Shared "Plus" section for both profile screens (EPIC-09 / EPIC-10). */
 export function InfoLinks() {
   const router = useRouter();
+  const { t } = useTranslation();
   const rows = [
-    { label: "Langue", icon: Globe, href: "/settings/language" },
-    { label: "Aide & FAQ", icon: HelpCircle, href: "/help" },
-    { label: "Politique de confidentialité", icon: Shield, href: "/legal/privacy" },
-    { label: "Conditions d'utilisation", icon: FileText, href: "/legal/terms" },
-    { label: "À propos d'inHaz", icon: Info, href: "/legal/about" },
-  ] as const;
+    { label: t("menu.language"), icon: Globe, href: "/settings/language" },
+    { label: t("menu.help"), icon: HelpCircle, href: "/help" },
+    { label: t("menu.privacy"), icon: Shield, href: "/legal/privacy" },
+    { label: t("menu.terms"), icon: FileText, href: "/legal/terms" },
+    { label: t("menu.about"), icon: Info, href: "/legal/about" },
+  ];
 
   return (
     <View className="mx-4 mb-4 bg-white rounded-2xl border border-[#EDEDF0] overflow-hidden">

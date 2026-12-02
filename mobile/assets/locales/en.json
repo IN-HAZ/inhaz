@@ -1,0 +1,50 @@
+{
+  "common": {
+    "back": "Back",
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "error": "Something went wrong",
+    "currency": "MAD {{amount}}",
+    "min_price": "The minimum fare is MAD {{amount}}"
+  },
+  "tabs": {
+    "home": "Home",
+    "requests": "Requests",
+    "trips": "Trips",
+    "profile": "Profile",
+    "marketplace": "Marketplace"
+  },
+  "menu": {
+    "language": "Language",
+    "help": "Help & FAQ",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "about": "About inHaz",
+    "logout": "Log out"
+  },
+  "language": {
+    "title": "Language",
+    "subtitle": "Choose the app language.",
+    "restart": "The app will restart to apply the right-to-left layout.",
+    "fr": "Français",
+    "ar": "العربية",
+    "en": "English"
+  },
+  "documents": {
+    "CIN": "National ID (CIN)",
+    "REGISTRATION": "Vehicle registration (Carte Grise)",
+    "INSURANCE": "Insurance",
+    "DRIVING_LICENSE": "Professional driving licence"
+  },
+  "chat": {
+    "title": "Chat",
+    "placeholder": "Your message…",
+    "empty": "No messages yet.",
+    "read": "Read"
+  },
+  "dispute": {
+    "title": "Report a problem",
+    "send": "Send report"
+  }
+}

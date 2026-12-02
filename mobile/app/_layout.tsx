@@ -13,6 +13,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import "react-native-reanimated";
+import { initLanguage } from "../lib/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../components/ui/ToastProvider";
 import { selectPersonaComplete, useAuthStore, useRole } from "../lib/store/auth";
@@ -57,6 +58,7 @@ export default function RootLayout() {
     }, [loaded]);
 
     useEffect(() => {
+        initLanguage().catch(() => {});
         checkAuth();
     }, []);
 
@@ -108,6 +110,9 @@ export default function RootLayout() {
                     <Stack.Screen name="documents/[id]" />
                     <Stack.Screen name="(client)" />
                     <Stack.Screen name="(driver)" />
+                    <Stack.Screen name="settings/language" />
+                    <Stack.Screen name="legal/[slug]" />
+                    <Stack.Screen name="help" />
                 </Stack>
             </ToastProvider>
         </QueryClientProvider>
